@@ -990,6 +990,13 @@ const _token = getToken();
 if (_token) {
   try {
     const payload     = JSON.parse(atob(_token.split('.')[1]));
+    // Warn if the JWT has already expired.
+    // Backend remains responsible for token validation.
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      setTimeout(() => {
+        showSystemMessage('Your session has expired. Please sign out and sign in again.');
+      }, 300);
+    }
     const email       = payload.email || null;
     if (email) {
       const firstName   = email.split('@')[0];
@@ -1413,18 +1420,22 @@ function resolveErrorMessage(status, data) {
   if (status === 'network') {
     return 'Unable to reach the AI server. Please check your connection and try again.';
   }
+
+  if (typeof status === 'number' && status >= 500 && status <= 599) {
+    return 'The AI server encountered an error. Please try again in a moment.';
+  }
+
   switch (status) {
-    case 400: return 'Your message could not be processed (empty or invalid). Please try again.';
-    case 401: return 'Your session has expired or is invalid. Please sign out and sign in again.';
-    case 422: return 'The request was not accepted by the server. Please rephrase your question.';
-    case 500: return 'The AI server encountered an error. Please try again in a moment.';
+    case 400:
+      return 'Your message could not be processed (empty or invalid). Please try again.';
+    case 401:
+      return 'Your session has expired or is invalid. Please sign out and sign in again.';
+    case 422:
+      return 'The request was not accepted by the server. Please rephrase your question.';
     default:
-      return (data && (data.detail || data.message))
-        ? (data.detail || data.message)
-        : 'An unexpected error occurred. Please try again.';
+      return 'An unexpected error occurred. Please try again.';
   }
 }
-
 // ══ chatPost (inlined from js/api.js chatPost) ═══════════════════
 async function _chatPost(body, jwtToken) {
   const url = `${CHAT_API_BASE_URL}${CHAT_ENDPOINT}`;

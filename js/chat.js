@@ -101,6 +101,20 @@ if (token) {
     const payload     = JSON.parse(atob(token.split('.')[1]));
     const email       = payload.email || null;
 
+    // ── JWT expiry check (mirrors dashboard.html behaviour) ───────
+    // If the token has already expired on page load, display a warning
+    // message in the conversation area. No automatic redirect is performed
+    // — the user must sign out manually.
+    // showSystemMessage is defined later in this module, so a brief
+    // setTimeout ensures the DOM is fully ready before it is called.
+    if (payload.exp && payload.exp <= Date.now() / 1000) {
+      setTimeout(() => {
+        showSystemMessage(
+          'Your session has expired. Please sign out and sign in again.'
+        );
+      }, 300);
+    }
+
     if (email) {
       const firstName   = email.split('@')[0];
       const displayName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
@@ -737,19 +751,21 @@ function autoResizeTextarea() {
 
 // ══ resolveErrorMessage ══════════════════════════════════════════
 /**
- * Maps an HTTP status code (or a NetworkError) to a user-facing string.
- *
- * Checks `data.detail` before `data.message` to match Apoorv's confirmed
- * backend error shape: { "detail": "…" }.  Falls back to `data.message`
- * for compatibility, then to a generic string.
+ * Maps an HTTP status code (or a NetworkError) to a safe, user-facing string.
+ * Raw backend error strings are NEVER exposed — the default case always returns
+ * a generic message regardless of `data.detail` or `data.message`.
  *
  * @param {number|'network'} status
- * @param {object} [data]  Parsed response body (may contain `detail` or `message`).
+ * @param {object} [data]  Parsed response body (unused — kept for call-site compatibility).
  * @returns {string}
  */
 function resolveErrorMessage(status, data) {
   if (status === 'network') {
     return 'Unable to reach the AI server. Please check your connection and try again.';
+  }
+  // Server-error range: 500–599 (gateway errors, timeouts, etc.)
+  if (typeof status === 'number' && status >= 500 && status <= 599) {
+    return 'The AI server encountered an error. Please try again in a moment.';
   }
   switch (status) {
     case 400:
@@ -758,12 +774,9 @@ function resolveErrorMessage(status, data) {
       return 'Your session has expired or is invalid. Please sign out and sign in again.';
     case 422:
       return 'The request was not accepted by the server. Please rephrase your question.';
-    case 500:
-      return 'The AI server encountered an error. Please try again in a moment.';
     default:
-      return (data && (data.detail || data.message))
-        ? (data.detail || data.message)
-        : 'An unexpected error occurred. Please try again.';
+      // Do NOT expose raw backend detail/message strings — always show a generic message.
+      return 'An unexpected error occurred. Please try again.';
   }
 }
 
@@ -772,7 +785,7 @@ function resolveErrorMessage(status, data) {
  * Validates the current input, records the message in conversationHistory,
  * renders the user bubble, resets the composer, then:
  *   1. Locks the UI and shows the typing indicator.
- *   2. POSTs to http://localhost:8000/chat with JWT Bearer auth.
+ *   2. POSTs to http://127.0.0.1:8000/chat with JWT Bearer auth.
  *   3. On success: persists session_id, renders Markdown reply, citations,
  *      and suggestion chips.
  *   4. On HTTP error: shows a mapped error message via showSystemMessage().
