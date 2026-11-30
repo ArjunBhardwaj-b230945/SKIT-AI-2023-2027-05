@@ -4,9 +4,12 @@
  * Centralises the backend base URL so it can be changed
  * in exactly ONE place when the deployed URL is available.
  *
- * Usage:
- *   import { apiPost } from './api.js';
- *   const data = await apiPost('/signin', { email, password });
+ * Exports:
+ *   apiPost(endpoint, body)              — unauthenticated POST (login, signup)
+ *   chatPost(endpoint, body, token)      — authenticated POST for AI chat
+ *   apiGet(endpoint, token)              — authenticated GET for data endpoints
+ *   apiAuthPost(endpoint, body, token)   — authenticated POST for tax / ITR endpoints
+ *   ENDPOINTS, CHAT_ENDPOINTS            — endpoint path constants
  */
 
 'use strict';
@@ -19,8 +22,29 @@ export const API_BASE_URL = 'http://127.0.0.1:8000';
 
 /* ── Endpoints (for reference / auto-complete) ── */
 export const ENDPOINTS = {
+  // ── Authentication ──────────────────────────────
   SIGNIN: '/auth/login',
   SIGNUP: '/auth/signup',
+
+  // ── Tax Records (CRUD + summary) ────────────────
+  TAX_RECORDS:         '/tax-records',
+  TAX_RECORDS_SUMMARY: '/tax-records/summary',
+
+  // ── Tax Computation & Profiles ──────────────────
+  TAX_COMPUTE:          '/tax/compute',
+  TAX_RECONCILE:        '/tax/reconcile-documents',
+  TAX_PROFILES:         '/tax/profiles',
+
+  // ── ITR Filing Pipeline ─────────────────────────
+  ITR_SUBMIT:   '/itr/submit',
+  ITR_FILINGS:  '/itr/filings',
+
+  // ── Application Dashboard & Export ──────────────
+  APP_DASHBOARD: '/application/dashboard',
+  APP_EXPORT:    '/application/export',
+
+  // ── Audit Log (current user) ────────────────────
+  AUDIT_MY_LOGS: '/audit/my-logs',
 };
 
 /* ── AI Chat base URL (FastAPI backend) ── */
@@ -78,7 +102,7 @@ export async function chatPost(endpoint, body, token) {
 /**
  * Makes a POST request to the TaxSathi backend.
  *
- * @param {string} endpoint  - e.g. '/signin'
+ * @param {string} endpoint  - e.g. '/auth/login'
  * @param {object} body      - Plain JS object; will be JSON-serialised
  * @returns {Promise<{ ok: boolean, status: number, data: object }>}
  *
@@ -122,6 +146,99 @@ export async function apiPost(endpoint, body) {
     data,
   };
 }
+
+/**
+ * Makes an authenticated GET request to the TaxSathi backend.
+ * Used for all data-retrieval endpoints that require a valid JWT.
+ *
+ * @param {string} endpoint  - e.g. ENDPOINTS.TAX_RECORDS_SUMMARY
+ * @param {string} token     - JWT access token (from auth.js getToken())
+ * @returns {Promise<{ ok: boolean, status: number, data: object }>}
+ *
+ * Throws only on genuine network failures (no internet, CORS hard-block, etc.)
+ */
+export async function apiGet(endpoint, token) {
+  const url = `${API_BASE_URL}${endpoint}`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method:  'GET',
+      headers: {
+        'Accept':        'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+  } catch (networkError) {
+    throw new NetworkError(
+      'Unable to reach the server. Please check that the backend is running at ' +
+      API_BASE_URL + ' and that CORS is configured correctly.'
+    );
+  }
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (_) {
+    data = { message: response.statusText || 'Unknown server response' };
+  }
+
+  return {
+    ok:     response.ok,
+    status: response.status,
+    data,
+  };
+}
+
+
+/**
+ * Makes an authenticated POST request to the TaxSathi backend.
+ * Used for tax computation, ITR submission, and profile endpoints that
+ * require a valid JWT — distinct from the unauthenticated apiPost()
+ * used for login and registration.
+ *
+ * @param {string} endpoint  - e.g. ENDPOINTS.TAX_COMPUTE
+ * @param {object} body      - Plain JS object; will be JSON-serialised
+ * @param {string} token     - JWT access token (from auth.js getToken())
+ * @returns {Promise<{ ok: boolean, status: number, data: object }>}
+ *
+ * Throws only on genuine network failures (no internet, CORS hard-block, etc.)
+ */
+export async function apiAuthPost(endpoint, body, token) {
+  const url = `${API_BASE_URL}${endpoint}`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method:  'POST',
+      headers: {
+        'Content-Type':  'application/json',
+        'Accept':        'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (networkError) {
+    throw new NetworkError(
+      'Unable to reach the server. Please check that the backend is running at ' +
+      API_BASE_URL + ' and that CORS is configured correctly.'
+    );
+  }
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (_) {
+    data = { message: response.statusText || 'Unknown server response' };
+  }
+
+  return {
+    ok:     response.ok,
+    status: response.status,
+    data,
+  };
+}
+
 
 /**
  * Custom error class for network-level failures
