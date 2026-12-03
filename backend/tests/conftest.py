@@ -10,6 +10,7 @@ from models.chat import ChatMessageModel
 from models.tax_profile import TaxProfileModel
 from models.audit_log import AuditLogModel
 from models.itr_filing import ITRFilingModel
+from models.itr_pipeline import DocumentUploadModel, ITRPipelineSessionModel
 
 
 @pytest.fixture
@@ -19,6 +20,8 @@ def client():
     with SessionLocal() as db:
         db.execute(delete(AuditLogModel))
         db.execute(delete(ChatMessageModel))
+        db.execute(delete(ITRPipelineSessionModel))
+        db.execute(delete(DocumentUploadModel))
         db.execute(delete(ITRFilingModel))
         db.execute(delete(TaxProfileModel))
         db.execute(delete(TaxRecord))
@@ -31,6 +34,8 @@ def client():
     with SessionLocal() as db:
         db.execute(delete(AuditLogModel))
         db.execute(delete(ChatMessageModel))
+        db.execute(delete(ITRPipelineSessionModel))
+        db.execute(delete(DocumentUploadModel))
         db.execute(delete(ITRFilingModel))
         db.execute(delete(TaxProfileModel))
         db.execute(delete(TaxRecord))

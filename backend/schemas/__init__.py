@@ -49,6 +49,7 @@ from schemas.audit_log import (
     AuditLogResponse,
     DatabaseHealthResponse,
     DatabasePoolDiagnostics,
+    SchemaStatusResponse,
 )
 from schemas.itr_filing import (
     ApplicationDashboardResponse,
@@ -56,6 +57,20 @@ from schemas.itr_filing import (
     ITRFilingCreate,
     ITRFilingListResponse,
     ITRFilingResponse,
+)
+from schemas.itr_pipeline import (
+    CBDTValidationRequest,
+    CBDTValidationResponse,
+    DocumentListResponse,
+    DocumentUploadCreate,
+    DocumentUploadResponse,
+    ITRPipelineGenerateRequest,
+    ITRPipelineResponse,
+    ITRPipelineResumeRequest,
+    ITRPipelineValidationFlag,
+    PipelineForm16Input,
+    PipelineForm26ASInput,
+    PipelineUserInfoInput,
 )
 
 __all__ = [
@@ -101,9 +116,22 @@ __all__ = [
     "AuditLogListResponse",
     "DatabasePoolDiagnostics",
     "DatabaseHealthResponse",
+    "SchemaStatusResponse",
     "ITRFilingCreate",
     "ITRFilingResponse",
     "ITRFilingListResponse",
     "ApplicationDashboardResponse",
     "ApplicationDataExportResponse",
+    "DocumentUploadCreate",
+    "DocumentUploadResponse",
+    "DocumentListResponse",
+    "PipelineForm16Input",
+    "PipelineForm26ASInput",
+    "PipelineUserInfoInput",
+    "ITRPipelineGenerateRequest",
+    "ITRPipelineResumeRequest",
+    "ITRPipelineValidationFlag",
+    "ITRPipelineResponse",
+    "CBDTValidationRequest",
+    "CBDTValidationResponse",
 ]

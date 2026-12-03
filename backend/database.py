@@ -1,10 +1,17 @@
 from contextlib import contextmanager
 import os
+from pathlib import Path
 import time
 from typing import Any, Generator
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+
+# Ensure backend/.env is loaded even when database.py is imported directly (e.g., via Alembic or CLI scripts).
+_BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv(_BACKEND_DIR / ".env")
+load_dotenv(_BACKEND_DIR.parent / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 

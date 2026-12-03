@@ -5,12 +5,16 @@ from controllers.audit import (
     retrieve_system_audit_logs,
     retrieve_user_audit_logs,
 )
-from controllers.database_ops import get_detailed_database_health
+from controllers.database_ops import (
+    get_detailed_database_health,
+    get_schema_migration_status,
+)
 from database import get_db
 from middleware.auth import get_current_admin, get_current_user
 from schemas.audit_log import (
     AuditLogListResponse,
     DatabaseHealthResponse,
+    SchemaStatusResponse,
 )
 
 router = APIRouter(tags=["Database & Audit Diagnostics"])
@@ -72,3 +76,16 @@ def get_database_diagnostics(
 ):
     """Telemetry diagnostic endpoint for database connection pool and entity tables."""
     return get_detailed_database_health(db)
+
+
+@router.get(
+    "/database/schema-status",
+    response_model=SchemaStatusResponse,
+    summary="Inspect database schema & Alembic migration status",
+    description="Verify whether all application tables and the latest Alembic revision are applied.",
+)
+def get_database_schema_status(
+    db: Session = Depends(get_db),
+):
+    """Inspect live database tables and Alembic revision version."""
+    return get_schema_migration_status(db)
