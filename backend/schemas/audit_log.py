@@ -44,3 +44,14 @@ class DatabaseHealthResponse(BaseModel):
     latency_ms: float | None = None
     pool: DatabasePoolDiagnostics | None = None
     table_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class SchemaStatusResponse(BaseModel):
+    """Live Alembic revision and table existence check for the connected database."""
+    database_connected: bool
+    alembic_version_table_exists: bool
+    current_alembic_revision: str | None = None
+    expected_head_revision: str
+    migrations_up_to_date: bool
+    existing_tables: list[str] = Field(default_factory=list)
+    missing_tables: list[str] = Field(default_factory=list)

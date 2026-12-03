@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, inspect, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from models.user import User
@@ -12,6 +13,15 @@ from models.itr_filing import ITRFilingModel
 from controllers.tax_record import serialize_tax_record
 
 
+def _table_exists(db: Session, table_name: str) -> bool:
+    """Safely check whether a table exists in the connected database."""
+    try:
+        bind = db.get_bind()
+        return inspect(bind).has_table(table_name)
+    except Exception:
+        return False
+
+
 def get_application_dashboard(db: Session, user_id: int) -> dict[str, Any]:
     """
     Produce unified application dashboard telemetry for the frontend UI.
@@ -20,27 +30,52 @@ def get_application_dashboard(db: Session, user_id: int) -> dict[str, Any]:
     user = db.get(User, user_id)
     email = user.email if user else ""
 
-    # ITR Filings stats
-    filings = db.scalars(
-        select(ITRFilingModel).where(ITRFilingModel.user_id == user_id)
-    ).all()
+    # ITR Filings stats (guard against pending migrations if itr_filings is not yet created)
+    filings: list[ITRFilingModel] = []
+    if _table_exists(db, "itr_filings"):
+        try:
+            filings = list(
+                db.scalars(
+                    select(ITRFilingModel)
+                    .where(ITRFilingModel.user_id == user_id)
+                    .order_by(desc(ITRFilingModel.submission_timestamp))
+                ).all()
+            )
+        except SQLAlchemyError:
+            filings = []
+
     total_filings = len(filings)
     total_refund = sum(f.refund_or_payable for f in filings if f.refund_or_payable > 0)
     latest_ack = filings[0].acknowledgement_number if filings else None
 
     # Draft records stats
-    tax_records = db.scalars(
-        select(TaxRecord).where(TaxRecord.user_id == user_id)
-    ).all()
+    tax_records: list[TaxRecord] = []
+    if _table_exists(db, "tax_records"):
+        try:
+            tax_records = list(
+                db.scalars(
+                    select(TaxRecord)
+                    .where(TaxRecord.user_id == user_id)
+                    .order_by(desc(TaxRecord.created_at))
+                ).all()
+            )
+        except SQLAlchemyError:
+            tax_records = []
+
     drafts = sum(1 for r in tax_records if r.filing_status == "draft")
     total_tax = sum(r.total_tax_payable for r in tax_records)
 
     # Chat sessions
-    chat_sessions_count = db.scalar(
-        select(func.count(func.distinct(ChatMessageModel.session_id))).where(
-            ChatMessageModel.user_id == user_id
-        )
-    ) or 0
+    chat_sessions_count = 0
+    if _table_exists(db, "chat_messages"):
+        try:
+            chat_sessions_count = db.scalar(
+                select(func.count(func.distinct(ChatMessageModel.session_id))).where(
+                    ChatMessageModel.user_id == user_id
+                )
+            ) or 0
+        except SQLAlchemyError:
+            chat_sessions_count = 0
 
     latest_time = None
     if filings:
@@ -78,9 +113,13 @@ def export_full_application_data(db: Session, user_id: int) -> dict[str, Any]:
         "created_at": user.created_at.isoformat(),
     } if user else {}
 
-    profiles = db.scalars(
-        select(TaxProfileModel).where(TaxProfileModel.user_id == user_id)
-    ).all()
+    profiles = (
+        db.scalars(
+            select(TaxProfileModel).where(TaxProfileModel.user_id == user_id)
+        ).all()
+        if _table_exists(db, "tax_profiles")
+        else []
+    )
     profiles_data = [
         {
             "id": p.id,
@@ -98,14 +137,22 @@ def export_full_application_data(db: Session, user_id: int) -> dict[str, Any]:
         for p in profiles
     ]
 
-    records = db.scalars(
-        select(TaxRecord).where(TaxRecord.user_id == user_id)
-    ).all()
+    records = (
+        db.scalars(
+            select(TaxRecord).where(TaxRecord.user_id == user_id)
+        ).all()
+        if _table_exists(db, "tax_records")
+        else []
+    )
     records_data = [serialize_tax_record(r) for r in records]
 
-    filings = db.scalars(
-        select(ITRFilingModel).where(ITRFilingModel.user_id == user_id)
-    ).all()
+    filings = (
+        db.scalars(
+            select(ITRFilingModel).where(ITRFilingModel.user_id == user_id)
+        ).all()
+        if _table_exists(db, "itr_filings")
+        else []
+    )
     filings_data = [
         {
             "id": f.id,
@@ -126,9 +173,14 @@ def export_full_application_data(db: Session, user_id: int) -> dict[str, Any]:
         for f in filings
     ]
 
-    chat_count = db.scalar(
-        select(func.count(ChatMessageModel.id)).where(ChatMessageModel.user_id == user_id)
-    ) or 0
+    chat_count = (
+        db.scalar(
+            select(func.count(ChatMessageModel.id)).where(ChatMessageModel.user_id == user_id)
+        )
+        or 0
+        if _table_exists(db, "chat_messages")
+        else 0
+    )
 
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from models.tax_profile import TaxProfileModel
     from models.audit_log import AuditLogModel
     from models.itr_filing import ITRFilingModel
+    from models.itr_pipeline import DocumentUploadModel, ITRPipelineSessionModel
 
 
 class User(Base):
@@ -72,6 +73,18 @@ class User(Base):
 
     itr_filings: Mapped[list["ITRFilingModel"]] = relationship(
         "ITRFilingModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    document_uploads: Mapped[list["DocumentUploadModel"]] = relationship(
+        "DocumentUploadModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    itr_pipeline_sessions: Mapped[list["ITRPipelineSessionModel"]] = relationship(
+        "ITRPipelineSessionModel",
         back_populates="user",
         cascade="all, delete-orphan",
     )

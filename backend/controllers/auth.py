@@ -1,7 +1,9 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import HTTPException, status
 from jose import jwt
 from passlib.context import CryptContext
@@ -9,6 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from models.user import User
+
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(_BACKEND_DIR / ".env")
+load_dotenv(_BACKEND_DIR.parent / ".env")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

@@ -7,11 +7,12 @@ from dotenv import load_dotenv
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
-from database import Base
-
-# Load environment variables from backend/.env.
+# Load environment variables from backend/.env BEFORE importing database.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR.parent / ".env")
+
+from database import Base
 
 # Import models so their tables are registered with Base.metadata.
 from models.user import User  # noqa: E402, F401
@@ -20,6 +21,7 @@ from models.chat import ChatMessageModel  # noqa: E402, F401
 from models.tax_profile import TaxProfileModel  # noqa: E402, F401
 from models.audit_log import AuditLogModel  # noqa: E402, F401
 from models.itr_filing import ITRFilingModel  # noqa: E402, F401
+from models.itr_pipeline import DocumentUploadModel, ITRPipelineSessionModel  # noqa: E402, F401
 
 config = context.config
 
