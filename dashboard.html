@@ -1368,21 +1368,22 @@
     </section>
 
     <!-- ══ 2. QUICK STATUS BAR ═════════════════════ -->
-    <section class="mb-section" aria-label="Quick status overview">
+    <section class="mb-section" aria-label="Quick status overview" aria-live="polite">
       <div class="status-bar" role="list">
 
         <div class="status-card" role="listitem">
           <div class="status-icon-wrap green" aria-hidden="true">📋</div>
           <div class="status-info">
-            <div class="status-value">Not Filed</div>
-            <div class="status-label">ITR Filing Status</div>
+            <div class="status-value" id="statusFilingsSubmitted">—</div>
+            <div class="status-label">ITR Submissions (App)</div>
+            <div class="status-label">Draft Records: <span id="statusDraftRecords">—</span></div>
           </div>
         </div>
 
         <div class="status-card" role="listitem">
           <div class="status-icon-wrap amber" aria-hidden="true">📅</div>
           <div class="status-info">
-            <div class="status-value">—</div>
+            <div class="status-value" id="statusFilingDeadline">—</div>
             <div class="status-label">Filing Deadline</div>
           </div>
         </div>
@@ -1390,16 +1391,18 @@
         <div class="status-card" role="listitem">
           <div class="status-icon-wrap blue" aria-hidden="true">🤖</div>
           <div class="status-info">
-            <div class="status-value">Ready</div>
+            <div class="status-value" id="statusAiStatus">Ready</div>
             <div class="status-label">AI Assistant Status</div>
+            <div class="status-label">Chat Sessions: <span id="statusChatSessions">—</span></div>
           </div>
         </div>
 
         <div class="status-card" role="listitem">
           <div class="status-icon-wrap purple" aria-hidden="true">📊</div>
           <div class="status-info">
-            <div class="status-value">—</div>
-            <div class="status-label">Tax Payable / Refund</div>
+            <div class="status-value" id="statusTaxComputed">—</div>
+            <div class="status-label">Total Tax Computed</div>
+            <div class="status-label">Refund Claimed: <span id="statusRefundClaimed">—</span></div>
           </div>
         </div>
 
@@ -1602,58 +1605,55 @@
             <div class="feature-detail-icon blue" aria-hidden="true">📊</div>
             <div>
               <div class="feature-detail-header-title" id="summaryDetailTitle">Tax Summary</div>
-              <div class="feature-detail-header-desc">Income breakdown, deductions, and tax liability overview</div>
+              <div class="feature-detail-header-desc">Aggregated overview of your stored tax records</div>
             </div>
           </div>
-          <span class="coming-soon-badge">Coming Soon</span>
         </div>
 
         <div class="feature-detail-body">
           <p class="detail-body-label">
-            Summary structure preview
+            Stored tax records summary
           </p>
 
-          <!-- Placeholder summary rows — all values show "—" as no data yet -->
-          <div class="summary-rows" role="table" aria-label="Tax summary placeholder table">
+          <!-- API-backed Tax Summary rows -->
+          <div class="summary-rows" role="table" aria-label="Tax records summary table" aria-live="polite">
             <div class="summary-row" role="row">
-              <span class="summary-row-label" role="cell">Gross Total Income</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
+              <span class="summary-row-label" role="cell">Total Tax Records</span>
+              <span class="summary-row-value" role="cell" id="summaryTotalRecords">—</span>
             </div>
             <div class="summary-row" role="row">
-              <span class="summary-row-label" role="cell">Deductions under Chapter VI-A</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
+              <span class="summary-row-label" role="cell">Draft Records</span>
+              <span class="summary-row-value" role="cell" id="summaryDraftCount">—</span>
             </div>
             <div class="summary-row" role="row">
-              <span class="summary-row-label" role="cell">Net Taxable Income</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
+              <span class="summary-row-label" role="cell">Computed Records</span>
+              <span class="summary-row-value" role="cell" id="summaryComputedCount">—</span>
             </div>
             <div class="summary-row" role="row">
-              <span class="summary-row-label" role="cell">Tax Computed (incl. surcharge &amp; cess)</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
-            </div>
-            <div class="summary-row" role="row">
-              <span class="summary-row-label" role="cell">TDS / Advance Tax Paid</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
+              <span class="summary-row-label" role="cell">Filed Records</span>
+              <span class="summary-row-value" role="cell" id="summaryFiledCount">—</span>
             </div>
             <div class="summary-row total-row" role="row">
-              <span class="summary-row-label" role="cell">Tax Payable / Refund Due</span>
-              <span class="summary-row-value" role="cell">— (not yet filed)</span>
+              <span class="summary-row-label" role="cell">Total Tax Payable</span>
+              <span class="summary-row-value" role="cell" id="summaryTotalTaxPayable">—</span>
+            </div>
+            <div class="summary-row" role="row">
+              <span class="summary-row-label" role="cell">Recorded Assessment Years</span>
+              <span class="summary-row-value" role="cell" id="summaryAssessmentYears">—</span>
             </div>
           </div>
 
           <div class="feature-info-note" role="note">
             <span class="feature-info-note-icon" aria-hidden="true">ℹ️</span>
-            <p class="feature-info-note-text">
-              This section will display your personalised tax computation once ITR Filing
-              is completed. No real values are shown here — all entries above are structural
-              placeholders only.
+            <p class="feature-info-note-text" id="taxSummaryStatusNote">
+              Loading your stored tax records summary…
             </p>
           </div>
         </div>
 
         <div class="feature-detail-footer">
           <span class="feature-detail-footer-note">
-            Tax Summary will populate after ITR data is submitted in a later milestone.
+            Detailed tax breakdown view will be enabled in a later milestone.
           </span>
           <button
             class="btn btn-primary btn-sm btn-card-cta btn-card-cta--inline" type="button" disabled aria-disabled="true" title="Not yet available"
@@ -1809,10 +1809,11 @@
   </main>
 
   <!-- ••••••••••••••••••••••••••••••••••••••••••••••••
-       JAVASCRIPT: Auth guard + Sign out (unchanged)
+       JAVASCRIPT: Auth guard, Session info, Dashboard API & Sign out
        •••••••••••••••••••••••••••••••••••••••••••••••• -->
   <script type="module">
     import { getToken, isLoggedIn, signOut } from './js/auth.js';
+    import { apiGet, ENDPOINTS } from './js/api.js';
 
     // ══ 80%: Utility helpers ════════════════════════
     /**
@@ -1835,83 +1836,299 @@
       return Math.floor(unixSec - Date.now() / 1000);
     }
 
-    // ══ Auth guard: redirect to login if no token ══
+    /**
+     * Parses a strict finite numeric value.
+     * Preserves 0, while rejecting null, undefined, booleans,
+     * empty/whitespace strings, objects, and non-finite values.
+     */
+    function parseFiniteNumber(value) {
+      if (value === null || value === undefined || typeof value === 'boolean') {
+        return null;
+      }
+      if (typeof value === 'string' && value.trim() === '') {
+        return null;
+      }
+      if (typeof value !== 'number' && typeof value !== 'string') {
+        return null;
+      }
+      const num = Number(value);
+      return Number.isFinite(num) ? num : null;
+    }
 
+    /**
+     * Formats an INR numeric value cleanly, or returns '—' if invalid.
+     */
+    function formatINR(amount) {
+      const num = parseFiniteNumber(amount);
+      if (num === null) return '—';
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      }).format(num);
+    }
+
+    /**
+     * Safely decodes the payload object of a JWT without trusting signature.
+     */
+    function decodeJwtPayload(jwtToken) {
+      if (typeof jwtToken !== 'string') return null;
+      const parts = jwtToken.split('.');
+      if (parts.length < 2 || !parts[1]) return null;
+      const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+      const parsed = JSON.parse(atob(padded));
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    }
+
+    /**
+     * Populates account display fields from the verified API email.
+     * Avoids presenting an email prefix as a verified real full name.
+     */
+    function populateAccountEmail(email) {
+      if (typeof email !== 'string' || !email.trim()) return;
+      const cleanEmail = email.trim();
+
+      const emailEl     = document.getElementById('userEmail');
+      const welcomeEl   = document.getElementById('welcomeUserName');
+      const infoNameEl  = document.getElementById('userInfoName');
+      const infoEmailEl = document.getElementById('userInfoEmail');
+      const avatarEl    = document.getElementById('userAvatarInitials');
+
+      if (emailEl)     emailEl.textContent     = cleanEmail;
+      if (welcomeEl)   welcomeEl.textContent   = cleanEmail;
+      if (infoNameEl)  infoNameEl.textContent  = 'Taxpayer Account';
+      if (infoEmailEl) infoEmailEl.textContent = cleanEmail;
+      if (avatarEl)    avatarEl.textContent    = cleanEmail.charAt(0).toUpperCase();
+
+      document.title = 'Dashboard — ' + cleanEmail + ' | TaxSathi';
+    }
+
+    const filingsEl      = document.getElementById('statusFilingsSubmitted');
+    const draftsEl       = document.getElementById('statusDraftRecords');
+    const chatSessionsEl = document.getElementById('statusChatSessions');
+    const taxComputedEl  = document.getElementById('statusTaxComputed');
+    const refundEl       = document.getElementById('statusRefundClaimed');
+    const sessionBadgeEl = document.getElementById('sessionBadge');
+
+    const summaryTotalEl   = document.getElementById('summaryTotalRecords');
+    const summaryDraftEl   = document.getElementById('summaryDraftCount');
+    const summaryCompEl    = document.getElementById('summaryComputedCount');
+    const summaryFiledEl   = document.getElementById('summaryFiledCount');
+    const summaryTaxSumEl  = document.getElementById('summaryTotalTaxPayable');
+    const summaryYearsEl   = document.getElementById('summaryAssessmentYears');
+    const summaryNoteEl    = document.getElementById('taxSummaryStatusNote');
+
+    let signOutTimerId = null;
+
+    function setDashboardState(primaryText, secondaryText) {
+      if (filingsEl)      filingsEl.textContent      = primaryText;
+      if (taxComputedEl)  taxComputedEl.textContent  = primaryText;
+      if (draftsEl)       draftsEl.textContent       = secondaryText;
+      if (chatSessionsEl) chatSessionsEl.textContent = secondaryText;
+      if (refundEl)       refundEl.textContent       = secondaryText;
+    }
+
+    function setTaxSummaryState(valueText, noteText) {
+      if (summaryTotalEl)  summaryTotalEl.textContent  = valueText;
+      if (summaryDraftEl)  summaryDraftEl.textContent  = valueText;
+      if (summaryCompEl)   summaryCompEl.textContent   = valueText;
+      if (summaryFiledEl)  summaryFiledEl.textContent  = valueText;
+      if (summaryTaxSumEl) summaryTaxSumEl.textContent = valueText;
+      if (summaryYearsEl)  summaryYearsEl.textContent  = valueText;
+      if (summaryNoteEl && noteText) {
+        summaryNoteEl.textContent = noteText;
+      }
+    }
+
+    // ══ Auth guard: redirect to login if no token ══
     if (!isLoggedIn()) {
       window.location.replace('login.html');
     }
 
-    // ══ Populate user info from JWT ════════════════
+    // ══ Read session timing from JWT claims ═════════
     const token = getToken();
-    if (token) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        const email   = payload.email || null;
+    let hasValidSession = false;
 
-        if (email) {
-          // ══ 20%: Nav badge + welcome heading ══
-          const emailEl   = document.getElementById('userEmail');
-          const welcomeEl = document.getElementById('welcomeUserName');
-          const firstName = email.split('@')[0];
-          const displayName = firstName.charAt(0).toUpperCase() + firstName.slice(1);
+    function markSessionExpiredAndRedirect() {
+      hasValidSession = false;
 
-          if (emailEl)   emailEl.textContent   = email;
-          if (welcomeEl) welcomeEl.textContent  = displayName;
+      if (sessionBadgeEl) {
+        sessionBadgeEl.textContent = 'Expired';
+        sessionBadgeEl.className   = 'session-badge session-badge--expired';
+      }
+      setDashboardState('Session expired', '—');
+      setTaxSummaryState('—', 'Your session has expired. Please sign out and sign in again.');
 
-          // ══ 40%: User Information card ══════════
-          const infoNameEl    = document.getElementById('userInfoName');
-          const infoEmailEl   = document.getElementById('userInfoEmail');
-          const avatarEl      = document.getElementById('userAvatarInitials');
-
-          if (infoNameEl)  infoNameEl.textContent  = displayName;
-          if (infoEmailEl) infoEmailEl.textContent  = email;
-
-          // Avatar: first initial of display name
-          if (avatarEl) {
-            avatarEl.textContent = displayName.charAt(0).toUpperCase();
-          }
-
-          // ══ 80%: Dynamic page title with user greeting ══
-          document.title = 'Dashboard — ' + displayName + ' | TaxSathi';
-        }
-
-        // ══ 80%: Session timing from JWT claims ═════════
-        const signedInEl  = document.getElementById('sessionSignedIn');
-        const sessionBadgeEl = document.getElementById('sessionBadge');
-
-        // iat (issued-at) — standard JWT claim, seconds since epoch
-        if (payload.iat && signedInEl) {
-          signedInEl.textContent = fmtTimestamp(payload.iat);
-          signedInEl.removeAttribute('title');
-        }
-
-        // exp (expiry) — standard JWT claim
-        if (payload.exp && sessionBadgeEl) {
-          const remaining = secondsUntil(payload.exp);
-          if (remaining <= 0) {
-            // Token has expired — show warning and redirect
-            sessionBadgeEl.textContent  = 'Expired';
-            sessionBadgeEl.className    = 'session-badge session-badge--expired';
-            // Give the user 3 seconds to read, then sign out
-            setTimeout(() => { signOut(); }, 3000);
-          } else if (remaining < 600) {
-            // Less than 10 minutes remaining — amber warning
-            sessionBadgeEl.textContent  = 'Expiring soon';
-            sessionBadgeEl.className    = 'session-badge session-badge--warning';
-          } else {
-            // Healthy session
-            sessionBadgeEl.textContent  = 'Active';
-            sessionBadgeEl.className    = 'session-badge session-badge--ok';
-          }
-        }
-
-      } catch (_) {
-        // JWT may not carry expected claims — keep default placeholder text
+      if (signOutTimerId === null) {
+        signOutTimerId = setTimeout(() => { signOut(); }, 3000);
       }
     }
 
+    if (token) {
+      try {
+        const payload = decodeJwtPayload(token);
+
+        if (!payload || typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+          markSessionExpiredAndRedirect();
+        } else {
+          const signedInEl = document.getElementById('sessionSignedIn');
+
+          // iat (issued-at) — standard JWT claim, seconds since epoch
+          if (typeof payload.iat === 'number' && Number.isFinite(payload.iat) && signedInEl) {
+            signedInEl.textContent = fmtTimestamp(payload.iat);
+            signedInEl.removeAttribute('title');
+          }
+
+          // exp (expiry) — standard JWT claim
+          if (payload.exp <= Date.now() / 1000) {
+            markSessionExpiredAndRedirect();
+          } else {
+            hasValidSession = true;
+            if (sessionBadgeEl) {
+              const remaining = secondsUntil(payload.exp);
+              if (remaining < 600) {
+                sessionBadgeEl.textContent = 'Expiring soon';
+                sessionBadgeEl.className   = 'session-badge session-badge--warning';
+              } else {
+                sessionBadgeEl.textContent = 'Active';
+                sessionBadgeEl.className   = 'session-badge session-badge--ok';
+              }
+            }
+          }
+        }
+      } catch (_) {
+        markSessionExpiredAndRedirect();
+      }
+    }
+
+    // ══ Fetch GET /application/dashboard ════════════
+    async function loadApplicationDashboard() {
+      if (!token || !hasValidSession) return;
+
+      setDashboardState('Loading…', '…');
+
+      try {
+        const { ok, status, data } = await apiGet(ENDPOINTS.APP_DASHBOARD, token);
+
+        if (status === 401) {
+          markSessionExpiredAndRedirect();
+          return;
+        }
+
+        if (!hasValidSession) return;
+
+        if (!ok || !data || typeof data !== 'object') {
+          setDashboardState('Unavailable', '—');
+          return;
+        }
+
+        if (data.email) {
+          populateAccountEmail(data.email);
+        }
+
+        if (filingsEl) {
+          const filingsCount = parseFiniteNumber(data.total_filings_submitted);
+          filingsEl.textContent = filingsCount !== null
+            ? `${filingsCount} Submitted`
+            : '—';
+        }
+
+        if (draftsEl) {
+          const draftsCount = parseFiniteNumber(data.draft_records_count);
+          draftsEl.textContent = draftsCount !== null
+            ? String(draftsCount)
+            : '—';
+        }
+
+        if (chatSessionsEl) {
+          const sessionsCount = parseFiniteNumber(data.active_chat_sessions);
+          chatSessionsEl.textContent = sessionsCount !== null
+            ? String(sessionsCount)
+            : '—';
+        }
+
+        if (taxComputedEl) {
+          taxComputedEl.textContent = formatINR(data.total_tax_computed);
+        }
+
+        if (refundEl) {
+          refundEl.textContent = formatINR(data.total_refund_claimed);
+        }
+      } catch (_) {
+        if (!hasValidSession) return;
+        setDashboardState('Unavailable', '—');
+      }
+    }
+
+    // ══ Fetch GET /tax-records/summary ══════════════
+    async function loadTaxSummary() {
+      if (!token || !hasValidSession) return;
+
+      setTaxSummaryState('…', 'Loading your stored tax records summary…');
+
+      try {
+        const { ok, status, data } = await apiGet(ENDPOINTS.TAX_RECORDS_SUMMARY, token);
+
+        if (status === 401) {
+          markSessionExpiredAndRedirect();
+          return;
+        }
+
+        if (!hasValidSession) return;
+
+        if (!ok || !data || typeof data !== 'object') {
+          setTaxSummaryState('—', 'Unable to load tax summary right now. Please try again later.');
+          return;
+        }
+
+        const totalRecords = parseFiniteNumber(data.total_records);
+        const draftCount   = parseFiniteNumber(data.draft_count);
+        const compCount    = parseFiniteNumber(data.computed_count);
+        const filedCount   = parseFiniteNumber(data.filed_count);
+
+        if (summaryTotalEl)  summaryTotalEl.textContent  = totalRecords !== null ? String(totalRecords) : '—';
+        if (summaryDraftEl)  summaryDraftEl.textContent  = draftCount   !== null ? String(draftCount)   : '—';
+        if (summaryCompEl)   summaryCompEl.textContent   = compCount    !== null ? String(compCount)    : '—';
+        if (summaryFiledEl)  summaryFiledEl.textContent  = filedCount   !== null ? String(filedCount)   : '—';
+        if (summaryTaxSumEl) summaryTaxSumEl.textContent = formatINR(data.total_tax_payable_sum);
+
+        if (summaryYearsEl) {
+          if (Array.isArray(data.recorded_assessment_years)) {
+            if (data.recorded_assessment_years.length === 0) {
+              summaryYearsEl.textContent = 'No records yet';
+            } else {
+              const years = data.recorded_assessment_years
+                .filter((yr) => typeof yr === 'string' && yr.trim() !== '')
+                .map((yr) => yr.trim());
+              summaryYearsEl.textContent = years.length > 0 ? years.join(', ') : '—';
+            }
+          } else {
+            summaryYearsEl.textContent = '—';
+          }
+        }
+
+        if (summaryNoteEl) {
+          summaryNoteEl.textContent = totalRecords === 0
+            ? 'No tax records saved yet. Summary metrics will update once tax records are added.'
+            : 'Showing aggregated metrics across your stored tax records. Detailed view will be enabled in a later milestone.';
+        }
+      } catch (_) {
+        if (!hasValidSession) return;
+        setTaxSummaryState('—', 'Unable to load tax summary right now. Please try again later.');
+      }
+    }
+
+    loadApplicationDashboard();
+    loadTaxSummary();
+
     // ══ 80%: Sign out — loading state during redirect ══
     document.getElementById('signOutBtn').addEventListener('click', () => {
+      if (signOutTimerId !== null) {
+        clearTimeout(signOutTimerId);
+        signOutTimerId = null;
+      }
       const btn = document.getElementById('signOutBtn');
       if (btn) {
         btn.classList.add('btn--signing-out');
