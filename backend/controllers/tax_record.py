@@ -127,7 +127,14 @@ def retrieve_user_tax_records(
         query = query.where(TaxRecord.assessment_year == assessment_year.strip())
 
     if filing_status:
-        query = query.where(TaxRecord.filing_status == filing_status.strip().lower())
+        cleaned_status = filing_status.strip().lower()
+        allowed_statuses = {"draft", "computed", "validated", "filed"}
+        if cleaned_status not in allowed_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid filing_status '{filing_status}'. Allowed values: {', '.join(sorted(allowed_statuses))}",
+            )
+        query = query.where(TaxRecord.filing_status == cleaned_status)
 
     count_query = select(func.count()).select_from(query.subquery())
     total_count = db.scalar(count_query) or 0
