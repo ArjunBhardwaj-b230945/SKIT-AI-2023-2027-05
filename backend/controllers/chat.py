@@ -486,33 +486,38 @@ def list_user_chat_sessions(
     db: Session,
     user_id: int,
 ) -> list[ChatSessionSummary]:
-    """List all conversation sessions for the authenticated user."""
-    # Find distinct session IDs with last updated timestamp and count
+    """
+    List all conversation sessions for the authenticated user.
+    Uses a single batched query for latest message previews to avoid N+1 database round-trips.
+    """
     query = (
         select(
             ChatMessageModel.session_id,
             func.max(ChatMessageModel.created_at).label("latest_at"),
             func.count(ChatMessageModel.id).label("total"),
+            func.max(ChatMessageModel.id).label("latest_id"),
         )
         .where(ChatMessageModel.user_id == user_id)
         .group_by(ChatMessageModel.session_id)
         .order_by(desc("latest_at"))
     )
     rows = db.execute(query).all()
+    if not rows:
+        return []
+
+    latest_ids = [row[3] for row in rows if row[3] is not None]
+    content_by_id: dict[int, str] = {}
+    if latest_ids:
+        msg_rows = db.execute(
+            select(ChatMessageModel.id, ChatMessageModel.content).where(
+                ChatMessageModel.id.in_(latest_ids)
+            )
+        ).all()
+        content_by_id = {msg_id: msg_content for msg_id, msg_content in msg_rows}
 
     summaries = []
-    for row in rows:
-        sid, latest_at, count = row
-        # Fetch last message snippet
-        last_msg = db.scalar(
-            select(ChatMessageModel.content)
-            .where(
-                ChatMessageModel.session_id == sid,
-                ChatMessageModel.user_id == user_id,
-            )
-            .order_by(ChatMessageModel.created_at.desc())
-            .limit(1)
-        ) or ""
+    for sid, latest_at, count, latest_id in rows:
+        last_msg = content_by_id.get(latest_id, "")
         snippet = (last_msg[:80] + "...") if len(last_msg) > 80 else last_msg
         summaries.append(ChatSessionSummary(
             session_id=sid,

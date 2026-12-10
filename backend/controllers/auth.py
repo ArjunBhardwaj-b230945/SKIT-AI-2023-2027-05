@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
 
 from dotenv import load_dotenv
 from fastapi import HTTPException, status
@@ -26,8 +27,21 @@ if not JWT_SECRET:
     raise RuntimeError("JWT_SECRET must be configured in .env")
 
 
+EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
 def normalize_email(email: str) -> str:
     return email.strip().lower()
+
+
+def validate_email_format(email: str) -> str:
+    cleaned = normalize_email(email)
+    if not EMAIL_REGEX.match(cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid email address format",
+        )
+    return cleaned
 
 
 def validate_password(password: str) -> None:
@@ -72,7 +86,7 @@ def create_user(
     password: str,
     role: str = "user",
 ) -> dict:
-    email = normalize_email(email)
+    email = validate_email_format(email)
     validate_password(password)
 
     if find_user_by_email(db, email):
@@ -173,7 +187,7 @@ def update_user(
         raise HTTPException(status_code=404, detail="User not found")
 
     if email is not None:
-        email = normalize_email(email)
+        email = validate_email_format(email)
         existing = find_user_by_email(db, email)
 
         if existing and existing.id != user_id:

@@ -121,17 +121,33 @@ def compute_new_regime(req: TaxComputationRequest) -> RegimeComputationResult:
     )
 
 
+def _compute_taxpayer_age(date_of_birth: str | None) -> int:
+    """Compute taxpayer age in years as of end of financial year (approx. current/FY end)."""
+    if not date_of_birth:
+        return 30
+    try:
+        dob = datetime.strptime(date_of_birth.strip(), "%Y-%m-%d").date()
+        ref_date = datetime(2026, 3, 31).date()
+        age = ref_date.year - dob.year - ((ref_date.month, ref_date.day) < (dob.month, dob.day))
+        return max(0, age)
+    except ValueError:
+        return 30
+
+
 def compute_old_regime(req: TaxComputationRequest) -> RegimeComputationResult:
     """
     Compute tax under Old Tax Regime.
     Allows:
+    - Age-based basic exemption slabs (<60: ₹2.5L, 60-79: ₹3L, >=80: ₹5L)
     - Standard deduction: ₹50,000
     - HRA exemption under Section 10(13A)
     - House property loss / Home loan interest u/s 24(b) up to ₹2,00,000
-    - Chapter VI-A deductions: 80C (up to 1.5L), 80D, 80CCD(1B) (50k), 80E, 80G, 80TTA
+    - Chapter VI-A deductions: 80C (up to 1.5L), 80D (self & parents), 80CCD(1B) (50k), 80E, 80G, 80TTA/80TTB
     - Section 87A rebate for income up to ₹5,00,000 (up to ₹12,500)
     - 4% Health & Education Cess
     """
+    taxpayer_age = _compute_taxpayer_age(req.date_of_birth)
+    is_senior_taxpayer = taxpayer_age >= 60
     gross_salary = req.salary.gross_salary + req.salary.perquisites_17_2 + req.salary.profits_in_lieu_17_3
 
     # HRA Exemption calculation
@@ -159,26 +175,46 @@ def compute_old_regime(req: TaxComputationRequest) -> RegimeComputationResult:
     c_80c = min(150000.0, req.deductions.section_80c + req.deductions.section_80ccc + req.deductions.section_80ccd_1)
     c_80ccd1b = min(50000.0, req.deductions.section_80ccd_1b)
 
-    # 80D Health Insurance
-    self_limit = 50000.0 if req.deductions.parents_are_senior_citizens else 25000.0  # approximate
+    # 80D Health Insurance (self limit depends on taxpayer age, parent limit on parents_are_senior_citizens)
+    self_limit = 50000.0 if is_senior_taxpayer else 25000.0
     c_80d_self = min(self_limit, req.deductions.section_80d_self_family)
     parent_limit = 50000.0 if req.deductions.parents_are_senior_citizens else 25000.0
     c_80d_parents = min(parent_limit, req.deductions.section_80d_parents)
     total_80d = c_80d_self + c_80d_parents
 
-    # 80TTA savings deduction up to ₹10,000
-    c_80tta = min(10000.0, req.other_sources.savings_interest)
+    # 80TTB (₹50,000 on savings + FD interest for senior citizens) vs 80TTA (₹10,000 on savings interest)
+    if is_senior_taxpayer:
+        c_80tta_ttb = min(
+            50000.0,
+            req.other_sources.savings_interest + req.other_sources.fixed_deposit_interest,
+        )
+    else:
+        c_80tta_ttb = min(10000.0, req.other_sources.savings_interest)
 
-    total_chapter_via = c_80c + c_80ccd1b + total_80d + req.deductions.section_80e + req.deductions.section_80g + c_80tta
+    total_chapter_via = c_80c + c_80ccd1b + total_80d + req.deductions.section_80e + req.deductions.section_80g + c_80tta_ttb
     taxable_income = max(0.0, gross_total_income - total_chapter_via)
 
-    # Slabs for regular (<60)
-    slabs = [
-        ("0 to 2,50,000", 0.0, 250000.0, 0.0),
-        ("2,50,001 to 5,00,000", 250000.0, 500000.0, 5.0),
-        ("5,00,001 to 10,00,000", 500000.0, 1000000.0, 20.0),
-        ("Above 10,00,000", 1000000.0, float("inf"), 30.0),
-    ]
+    # Age-aware Old Regime slabs
+    if taxpayer_age >= 80:
+        slabs = [
+            ("0 to 5,00,000 (Super Senior)", 0.0, 500000.0, 0.0),
+            ("5,00,001 to 10,00,000", 500000.0, 1000000.0, 20.0),
+            ("Above 10,00,000", 1000000.0, float("inf"), 30.0),
+        ]
+    elif taxpayer_age >= 60:
+        slabs = [
+            ("0 to 3,00,000 (Senior)", 0.0, 300000.0, 0.0),
+            ("3,00,001 to 5,00,000", 300000.0, 500000.0, 5.0),
+            ("5,00,001 to 10,00,000", 500000.0, 1000000.0, 20.0),
+            ("Above 10,00,000", 1000000.0, float("inf"), 30.0),
+        ]
+    else:
+        slabs = [
+            ("0 to 2,50,000", 0.0, 250000.0, 0.0),
+            ("2,50,001 to 5,00,000", 250000.0, 500000.0, 5.0),
+            ("5,00,001 to 10,00,000", 500000.0, 1000000.0, 20.0),
+            ("Above 10,00,000", 1000000.0, float("inf"), 30.0),
+        ]
 
     slab_details: list[SlabDetail] = []
     base_tax = 0.0
