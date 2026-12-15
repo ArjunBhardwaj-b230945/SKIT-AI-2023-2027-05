@@ -1,14 +1,20 @@
 """
 pipeline/state.py
 ================================================================================
-Shared state for the single unified TaxSathi LangGraph graph.
-Both the chatbot path and the ITR generation path read from and write to
-this same state object.
+Shared state for the single unified TaxSathi LangGraph graph. Both the chatbot
+path and the ITR generation path read from and write to this one object.
+
+Data shape only - no logic here.
+
+Reducers: `messages` and `errors` are APPEND-ONLY (operator.add). A node cannot
+clear them by returning []. With a persistent checkpointer they also survive
+across turns of the same thread, so callers must slice off earlier entries
+(see run_chatbot in main.py).
 ================================================================================
 """
 
 import operator
-from typing import Annotated, List, Optional, TypedDict
+from typing import Annotated, Any, Dict, List, Optional, TypedDict
 
 from tax_schemas import (
     Form16Schema,
@@ -21,32 +27,34 @@ from tax_schemas import (
 
 class TaxSathiState(TypedDict):
 
-    # ── Routing ───────────────────────────────────────────────────────────────
-    # Set by intent_router. Values: "chatbot" | "itr_generation"
-    intent: Optional[str]
+    # -- Routing ---------------------------------------------------------------
+    intent: Optional[str]                    # "chatbot" | "itr_generation"
 
-    # ── ITR Pipeline — Inputs ─────────────────────────────────────────────────
-    form16_list: List[Form16Schema]       # one per employer; set before graph runs
-    form26as: Optional[Form26ASSchema]    # set before graph runs
+    # -- ITR pipeline: inputs --------------------------------------------------
+    form16_list: List[Form16Schema]          # one per employer
+    form26as: Optional[Form26ASSchema]
     user_input: Optional[UserProvidedInfo]
-    filing_date_str: Optional[str]        # DD/MM/YYYY — for 234A/B/F computation
+    filing_date_str: Optional[str]           # DD/MM/YYYY, for 234A/B/F
 
-    # ── ITR Pipeline — Intermediate Outputs ──────────────────────────────────
-    reconciled: Optional[ReconciledTaxData]   # after tax_computation_node
-    draft_itr1: Optional[ITR1Schema]           # after itr_field_mapper_node
-    pdf_bytes: Optional[bytes]                 # after pdf_generation_node
+    # -- ITR pipeline: intermediate outputs ------------------------------------
+    reconciled: Optional[ReconciledTaxData]
+    draft_itr1: Optional[ITR1Schema]
+    pdf_bytes: Optional[bytes]
 
-    # ── Loop Control (ITR error → user corrects → retry) ─────────────────────
-    cbdt_error_summary: Optional[str]   # human-readable errors shown to user
-    loop_count: int                     # how many times we have looped back
-    max_loops: int                      # circuit breaker — default 3
+    # -- ITR loop control ------------------------------------------------------
+    cbdt_error_summary: Optional[str]
+    loop_count: int
+    max_loops: int
 
-    # ── Chatbot Fields ────────────────────────────────────────────────────────
-    messages: Annotated[List[dict], operator.add]   # append-only conversation history
-    query: Optional[str]                             # rewritten retrieval query
-    rag_context: Optional[str]                       # chunks from Kushal's RAG
-    chat_response: Optional[str]                     # raw Gemini answer
+    # -- Chatbot ---------------------------------------------------------------
+    messages: Annotated[List[dict], operator.add]   # real user/assistant turns only
+    query: Optional[str]                     # rewritten retrieval query
+    rag_context: Optional[str]               # formatted chunks (NOT stored in messages)
+    rag_status: Optional[str]                # "ok" | "empty" | "unavailable"
+    sources: List[Dict[str, Any]]            # [{"law", "reference", "title"}]
+    prompt_text: Optional[str]               # assembled prompt for the answer call
+    chat_response: Optional[str]
 
-    # ── Shared ────────────────────────────────────────────────────────────────
-    errors: Annotated[List[str], operator.add]   # append-only; never overwritten
+    # -- Shared ----------------------------------------------------------------
+    errors: Annotated[List[str], operator.add]
     pipeline_complete: bool
