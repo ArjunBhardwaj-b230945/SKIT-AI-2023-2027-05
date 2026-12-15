@@ -1,36 +1,24 @@
 """
 pipeline/main.py
 ================================================================================
-Entry point for Apoorv's FastAPI routers.
+Entry points for the API layer (FastAPI routers).
 
-Three public functions:
-  run_chatbot(...)        — POST /api/chat
-  run_itr_pipeline(...)   — POST /api/generate-itr
-  resume_pipeline(...)    — POST /api/resume  (after any interrupt)
+  run_chatbot(user_message, session_id=None)          -> POST /api/chat
+  run_itr_pipeline(form16_list, form26as, user_input) -> POST /api/generate-itr
+  resume_pipeline(thread_id, corrected_data)          -> POST /api/resume
 
-HOW INTERRUPTS WORK IN THIS SYSTEM
-------------------------------------
-Two nodes can pause the graph via interrupt():
+SESSIONS
+--------
+Chat: pass session_id=None for a new conversation; the returned session_id must
+be sent back on every follow-up. History is loaded from the checkpointer, so only
+the NEW message is sent. A session_id with no saved state is treated as new.
 
-  1. cross_validation_node  — PAN mismatch between Form 16 and Form 26AS.
-     Caller resumes with corrected documents:
-       resume_pipeline(thread_id, {"form16_list": [...], "form26as": ...})
+ITR: every run gets a thread_id. If the graph pauses (PAN mismatch, CBDT errors)
+the response has status="interrupted"; call resume_pipeline with the same
+thread_id and the corrected data.
 
-  2. show_errors_node — CBDT Category A validation errors found.
-     Caller resumes with corrected user input / documents:
-       resume_pipeline(thread_id, {"user_input": ..., "form16_list": [...]})
-
-Both use the same resume_pipeline() function — the graph knows internally
-which node it was paused at and continues from there.
-
-THREAD ID
-----------
-Every ITR pipeline invocation gets a unique thread_id (UUID).
-This is the key to the LangGraph checkpointer — it stores graph state
-between interrupt and resume. The FastAPI layer must:
-  1. Store thread_id from run_itr_pipeline() response.
-  2. Pass it back in resume_pipeline() calls.
-  3. Keep it for the duration of the user's ITR session.
+`errors` is append-only in graph state and persists across turns, so run_chatbot
+returns only the errors raised by THIS turn.
 ================================================================================
 """
 
@@ -43,180 +31,182 @@ from langgraph.types import Command
 
 from pipeline.graph import app
 from pipeline.state import TaxSathiState
-from tax_schemas import (
-    Form16Schema,
-    Form26ASSchema,
-    FlagSeverity,
-    UserProvidedInfo,
-)
+from tax_schemas import Form16Schema, Form26ASSchema, UserProvidedInfo
 
 
 # ================================================================================
-# HELPER — build a clean response dict from final graph state
+# HELPERS
 # ================================================================================
 
-def _build_itr_response(thread_id: str, final_state: TaxSathiState) -> Dict[str, Any]:
-    """Extracts result fields from ITR pipeline final state into a clean dict."""
-    draft     = final_state.get("draft_itr1")
-    pdf_bytes = final_state.get("pdf_bytes")
-    errors    = final_state.get("errors", [])
+def _blank_state() -> Dict[str, Any]:
+    """Every key of TaxSathiState with a neutral default."""
+    return {
+        "intent":             None,
+        "form16_list":        [],
+        "form26as":           None,
+        "user_input":         None,
+        "filing_date_str":    None,
+        "reconciled":         None,
+        "draft_itr1":         None,
+        "pdf_bytes":          None,
+        "cbdt_error_summary": None,
+        "loop_count":         0,
+        "max_loops":          3,
+        "messages":           [],
+        "query":              None,
+        "rag_context":        None,
+        "rag_status":         None,
+        "sources":            [],
+        "prompt_text":        None,
+        "chat_response":      None,
+        "errors":             [],
+        "pipeline_complete":  False,
+    }
 
+
+def _itr_response(thread_id: str, final_state: Dict[str, Any]) -> Dict[str, Any]:
+    draft = final_state.get("draft_itr1")
     flags = []
-    if draft and draft.flags:
+    if draft is not None and draft.flags:
         flags = [
-            {
-                "stage":    f.stage,
-                "field":    f.field,
-                "issue":    f.issue,
-                "severity": f.severity.value,
-            }
+            {"stage": f.stage, "field": f.field, "issue": f.issue, "severity": f.severity.value}
             for f in draft.flags
         ]
-
-    blocking = [f for f in flags if f["severity"] == "error" and f["stage"] == "itr_validation"]
-
     return {
         "thread_id":          thread_id,
         "status":             "complete" if final_state.get("pipeline_complete") else "incomplete",
-        "pdf_bytes":          pdf_bytes,
+        "interrupted":        False,
+        "interrupt_node":     None,
+        "interrupt_message":  None,
+        "pdf_bytes":          final_state.get("pdf_bytes"),
         "flags":              flags,
-        "blocking_errors":    blocking,
-        "errors":             errors,
+        "blocking_errors":    [f for f in flags if f["severity"] == "error" and f["stage"] == "itr_validation"],
+        "errors":             final_state.get("errors", []),
         "cbdt_error_summary": final_state.get("cbdt_error_summary"),
         "loop_count":         final_state.get("loop_count", 0),
     }
 
 
-def _detect_interrupt(thread_id: str) -> Optional[Dict[str, Any]]:
-    """
-    Checks whether the graph is currently paused at an interrupt node.
-    Returns interrupt payload dict if paused, None if completed normally.
-    """
+def _crash_response(thread_id: str, what: str, exc: Exception) -> Dict[str, Any]:
+    r = _itr_response(thread_id, {})
+    r.update({"status": "error", "errors": [f"{what} crashed: {type(exc).__name__}: {exc}"]})
+    return r
+
+
+def _interrupt_text(value: Any) -> str:
+    """Human-readable text for an interrupt payload (string or dict)."""
+    if isinstance(value, dict):
+        return str(value.get("errors") or value)
+    return str(value)
+
+
+def _pending_interrupt(thread_id: str) -> Optional[Dict[str, Any]]:
+    """If the graph is paused at an interrupt, return {node, value}; else None."""
     config = {"configurable": {"thread_id": thread_id}}
     try:
         snapshot = app.get_state(config)
         if not snapshot.next:
             return None
-
         for task in getattr(snapshot, "tasks", []):
             interrupts = getattr(task, "interrupts", [])
             if interrupts:
-                return {
-                    "interrupted":    True,
-                    "interrupt_node": snapshot.next[0] if snapshot.next else "unknown",
-                    "payload":        str(interrupts[0].value),
-                }
+                return {"node": getattr(task, "name", None) or snapshot.next[0],
+                        "value": interrupts[0].value}
     except Exception:
         pass
     return None
 
 
+def _run_itr(thread_id: str, graph_input: Any) -> Dict[str, Any]:
+    config = {"configurable": {"thread_id": thread_id}}
+    try:
+        final_state = app.invoke(graph_input, config=config)
+    except Exception as e:
+        return _crash_response(thread_id, "Pipeline", e)
+
+    pending = _pending_interrupt(thread_id)
+    if pending:
+        r = _itr_response(thread_id, final_state)
+        r.update({
+            "status":            "interrupted",
+            "interrupted":       True,
+            "interrupt_node":    pending["node"],
+            "interrupt_message": _interrupt_text(pending["value"]),
+            "pdf_bytes":         None,
+        })
+        return r
+    return _itr_response(thread_id, final_state)
+
+
 # ================================================================================
-# PUBLIC FUNCTION 1 — run_chatbot
+# PUBLIC: chatbot
 # ================================================================================
 
-def run_chatbot(
-    user_message: str,
-    session_id: Optional[str] = None,
-) -> Dict[str, Any]:
+def run_chatbot(user_message: str, session_id: Optional[str] = None) -> Dict[str, Any]:
     """
-    Runs a single chatbot turn with full persistent conversation memory
-    via Supabase PostgreSQL.
+    One chatbot turn.
 
-    Called by: POST /api/chat
-
-    HOW CONTINUITY WORKS
-    ---------------------
-    The PostgreSQL checkpointer stores the full graph state (including all
-    messages) after every node, keyed by thread_id (= session_id).
-
-    First message  : pass session_id=None -> new UUID generated and returned.
-                     Frontend stores this UUID.
-    Follow-up turns: pass the same session_id -> checkpointer loads prior
-                     state from Supabase and appends the new message.
-                     Conversation history survives server restarts.
-
-    Frontend only sends: { "message": "...", "session_id": "..." }
-    No conversation_history array needed -- the DB handles it.
-
-    Parameters
-    ----------
-    user_message : Current user question (plain text).
-    session_id   : UUID from previous turn. None = start a new conversation.
-
-    Returns
-    -------
-    {
-        "response"   : str  -- formatted answer with disclaimer
-        "session_id" : str  -- store this; send back on every follow-up turn
-        "errors"     : list -- non-fatal errors
-    }
+    Returns {"response": str, "session_id": str, "sources": list, "errors": list}
+    where `sources` is [{"law", "reference", "title"}] for grounded answers.
     """
-    is_new_session = session_id is None
-    session_id     = session_id or str(uuid.uuid4())
-    config         = {"configurable": {"thread_id": session_id}}
+    session_id = session_id or str(uuid.uuid4())
+    config = {"configurable": {"thread_id": session_id}}
+    new_message = {"role": "user", "content": user_message}
 
-    if is_new_session:
-        # ── New conversation ──────────────────────────────────────────────────
-        # Checkpointer has no prior state for this thread_id yet.
-        # Pass the complete initial state so every key is populated.
-        invoke_input: TaxSathiState = {
-            "intent":             "chatbot",
-            "form16_list":        [],
-            "form26as":           None,
-            "user_input":         None,
-            "filing_date_str":    None,
-            "reconciled":         None,
-            "draft_itr1":         None,
-            "pdf_bytes":          None,
-            "cbdt_error_summary": None,
-            "loop_count":         0,
-            "max_loops":          3,
-            "messages":           [{"role": "user", "content": user_message}],
-            "query":              None,
-            "rag_context":        None,
-            "chat_response":      None,
-            "errors":             [],
-            "pipeline_complete":  False,
-        }
-    else:
-        # ── Existing conversation ─────────────────────────────────────────────
-        # Send ONLY the new user message. The checkpointer loads all previous
-        # state (including full message history) from Supabase automatically.
-        # messages uses operator.add so the new message is APPENDED to existing
-        # history. Never pass full history here — that would duplicate messages.
-        invoke_input = {
-            "messages":          [{"role": "user", "content": user_message}],
+    # Does this thread already have saved state?
+    prior_errors = 0
+    has_state = False
+    try:
+        snapshot = app.get_state(config)
+        values = getattr(snapshot, "values", None) or {}
+        has_state = bool(values)
+        prior_errors = len(values.get("errors", []))
+    except Exception:
+        pass
+
+    if has_state:
+        # Only the new message: history is loaded from the checkpointer, and
+        # `messages` is append-only. Per-turn fields are reset explicitly.
+        graph_input: Dict[str, Any] = {
+            "intent":            "chatbot",
+            "messages":          [new_message],
             "query":             None,
             "rag_context":       None,
+            "rag_status":        None,
+            "sources":           [],
+            "prompt_text":       None,
             "chat_response":     None,
             "pipeline_complete": False,
         }
+    else:
+        graph_input = _blank_state()
+        graph_input.update({"intent": "chatbot", "messages": [new_message]})
 
     try:
-        final_state = app.invoke(invoke_input, config=config)
+        final_state = app.invoke(graph_input, config=config)
     except Exception as e:
         return {
             "response":   "I encountered an error. Please try again.",
             "session_id": session_id,
-            "errors":     [f"Chatbot pipeline crashed: {str(e)}"],
+            "sources":    [],
+            "errors":     [f"Chatbot pipeline crashed: {type(e).__name__}: {e}"],
         }
 
-    all_messages   = final_state.get("messages", [])
-    last_assistant = next(
-        (m["content"] for m in reversed(all_messages) if m.get("role") == "assistant"),
+    reply = next(
+        (m["content"] for m in reversed(final_state.get("messages", []))
+         if m.get("role") == "assistant"),
         "I could not generate a response. Please try again.",
     )
-
     return {
-        "response":   last_assistant,
-        "session_id": session_id,   # frontend must store and send back each turn
-        "errors":     final_state.get("errors", []),
+        "response":   reply,
+        "session_id": session_id,
+        "sources":    final_state.get("sources", []) if final_state.get("rag_status") == "ok" else [],
+        "errors":     final_state.get("errors", [])[prior_errors:],
     }
 
 
 # ================================================================================
-# PUBLIC FUNCTION 2 — run_itr_pipeline
+# PUBLIC: ITR
 # ================================================================================
 
 def run_itr_pipeline(
@@ -227,168 +217,34 @@ def run_itr_pipeline(
     thread_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Starts the ITR generation pipeline from the beginning.
+    Start the ITR generation pipeline.
 
-    Called by: POST /api/generate-itr
-
-    Parameters
-    ----------
-    form16_list     : Parsed Form 16 schema(s) from Kushal's LlamaParser.
-    form26as        : Parsed Form 26AS schema from Kushal's LlamaParser.
-    user_input      : Taxpayer-supplied fields (DOB, Aadhaar, bank accounts etc.)
-    filing_date_str : Date the return will be filed — DD/MM/YYYY.
-    thread_id       : Auto-generated if None. Store and pass to resume_pipeline()
-                      if the graph is interrupted.
-
-    Returns
-    -------
-    {
-        "thread_id"         : str
-        "status"            : "complete" | "incomplete" | "interrupted" | "error"
-        "interrupted"       : bool
-        "interrupt_node"    : str   — which node triggered the interrupt
-        "interrupt_message" : str   — message to show the user
-        "pdf_bytes"         : bytes
-        "flags"             : list
-        "blocking_errors"   : list
-        "errors"            : list
-        "cbdt_error_summary": str
-        "loop_count"        : int
-    }
+    Returns a dict with: thread_id, status ("complete" | "incomplete" |
+    "interrupted" | "error"), interrupted, interrupt_node, interrupt_message,
+    pdf_bytes, flags, blocking_errors, errors, cbdt_error_summary, loop_count.
+    Store thread_id: it is needed for resume_pipeline.
     """
     thread_id = thread_id or str(uuid.uuid4())
-    config    = {"configurable": {"thread_id": thread_id}}
-
-    initial_state: TaxSathiState = {
-        "intent":             "itr_generation",
-        "form16_list":        form16_list,
-        "form26as":           form26as,
-        "user_input":         user_input,
-        "filing_date_str":    filing_date_str,
-        "reconciled":         None,
-        "draft_itr1":         None,
-        "pdf_bytes":          None,
-        "cbdt_error_summary": None,
-        "loop_count":         0,
-        "max_loops":          3,
-        "messages":           [],
-        "query":              None,
-        "rag_context":        None,
-        "chat_response":      None,
-        "errors":             [],
-        "pipeline_complete":  False,
-    }
-
-    try:
-        final_state = app.invoke(initial_state, config=config)
-    except Exception as e:
-        return {
-            "thread_id":          thread_id,
-            "status":             "error",
-            "interrupted":        False,
-            "interrupt_node":     None,
-            "interrupt_message":  None,
-            "pdf_bytes":          None,
-            "flags":              [],
-            "blocking_errors":    [],
-            "errors":             [f"Pipeline crashed: {str(e)}"],
-            "cbdt_error_summary": None,
-            "loop_count":         0,
-        }
-
-    interrupt_info = _detect_interrupt(thread_id)
-    if interrupt_info:
-        return {
-            "thread_id":          thread_id,
-            "status":             "interrupted",
-            "interrupted":        True,
-            "interrupt_node":     interrupt_info.get("interrupt_node"),
-            "interrupt_message":  interrupt_info.get("payload"),
-            "pdf_bytes":          None,
-            "flags":              [],
-            "blocking_errors":    [],
-            "errors":             [],
-            "cbdt_error_summary": None,
-            "loop_count":         final_state.get("loop_count", 0),
-        }
-
-    response = _build_itr_response(thread_id, final_state)
-    response.update({
-        "interrupted":       False,
-        "interrupt_node":    None,
-        "interrupt_message": None,
+    state = _blank_state()
+    state.update({
+        "intent":          "itr_generation",
+        "form16_list":     form16_list,
+        "form26as":        form26as,
+        "user_input":      user_input,
+        "filing_date_str": filing_date_str,
     })
-    return response
+    return _run_itr(thread_id, state)
 
 
-# ================================================================================
-# PUBLIC FUNCTION 3 — resume_pipeline
-# ================================================================================
-
-def resume_pipeline(
-    thread_id: str,
-    corrected_data: Dict[str, Any],
-) -> Dict[str, Any]:
+def resume_pipeline(thread_id: str, corrected_data: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Resumes an ITR pipeline paused by an interrupt node.
+    Resume a paused ITR run.
 
-    Handles BOTH interrupt types:
-      1. cross_validation_node (PAN mismatch):
-           corrected_data = {
-               "form16_list": [...],
-               "form26as":    ...,
-           }
-      2. show_errors_node (CBDT Category A errors):
-           corrected_data = {
-               "user_input":  ...,
-               "form16_list": [...],   # only if documents changed
-               "form26as":    ...,     # only if documents changed
-           }
-
-    Called by: POST /api/resume
+      PAN mismatch (cross_validation):  {"form16_list": [...], "form26as": ...}
+      CBDT errors (show_errors):        {"user_input": ..., "form16_list": [...]?, "form26as": ...?}
+    Include only the keys that changed. Same return shape as run_itr_pipeline.
     """
-    config = {"configurable": {"thread_id": thread_id}}
-
-    try:
-        final_state = app.invoke(Command(resume=corrected_data), config=config)
-    except Exception as e:
-        return {
-            "thread_id":          thread_id,
-            "status":             "error",
-            "interrupted":        False,
-            "interrupt_node":     None,
-            "interrupt_message":  None,
-            "pdf_bytes":          None,
-            "flags":              [],
-            "blocking_errors":    [],
-            "errors":             [f"Resume crashed: {str(e)}"],
-            "cbdt_error_summary": None,
-            "loop_count":         0,
-        }
-
-    interrupt_info = _detect_interrupt(thread_id)
-    if interrupt_info:
-        return {
-            "thread_id":          thread_id,
-            "status":             "interrupted",
-            "interrupted":        True,
-            "interrupt_node":     interrupt_info.get("interrupt_node"),
-            "interrupt_message":  interrupt_info.get("payload"),
-            "pdf_bytes":          None,
-            "flags":              [],
-            "blocking_errors":    [],
-            "errors":             [],
-            "cbdt_error_summary": final_state.get("cbdt_error_summary"),
-            "loop_count":         final_state.get("loop_count", 0),
-        }
-
-    response = _build_itr_response(thread_id, final_state)
-    response.update({
-        "interrupted":       False,
-        "interrupt_node":    None,
-        "interrupt_message": None,
-    })
-    return response
+    return _run_itr(thread_id, Command(resume=corrected_data))
 
 
 # ================================================================================
@@ -397,50 +253,30 @@ def resume_pipeline(
 
 if __name__ == "__main__":
     """
-    Run: python -m pipeline.main
+    python -m pipeline.main      (from the repo root)
 
-    Tests chatbot only (no documents needed).
-    Requires GOOGLE_API_KEY and DATABASE_URL to be set.
+    Chatbot only. Needs GOOGLE_API_KEY. Without a RAG retriever the bot replies
+    that the knowledge base is unavailable; set ALLOW_UNGROUNDED_CHAT=1 to see a
+    labelled, ungrounded answer while developing.
     """
     import os
 
     print("=" * 60)
-    print("TaxSathi — Pipeline Smoke Test")
+    print("TaxSathi — pipeline smoke test")
     print("=" * 60)
 
-    missing = []
     if not os.getenv("GOOGLE_API_KEY"):
-        missing.append("GOOGLE_API_KEY")
-    if not os.getenv("DATABASE_URL"):
-        missing.append("DATABASE_URL")
-
-    if missing:
-        print(f"\n⚠  Missing environment variables: {', '.join(missing)}")
-        print("   Set them first:")
-        for var in missing:
-            print(f"   $env:{var} = \"your_value_here\"")
-        print()
+        print('\nGOOGLE_API_KEY is not set:  $env:GOOGLE_API_KEY = "<key>"\n')
     else:
-        print("\n[1] Chatbot — first message (new session)")
-        result = run_chatbot(
-            user_message="What is the standard deduction limit for salaried employees under the new regime?",
-        )
-        print(f"   Status     : {'OK' if not result['errors'] else 'ERRORS'}")
-        print(f"   Session ID : {result['session_id']}")
-        print(f"   Reply      : {result['response'][:300]}...")
-        if result["errors"]:
-            print(f"   Errors     : {result['errors']}")
+        r1 = run_chatbot("What is the standard deduction for salaried employees under the new regime?")
+        print("\n[1] first message")
+        print("   session :", r1["session_id"])
+        print("   errors  :", r1["errors"])
+        print("   reply   :", r1["response"][:300])
 
-        print("\n[2] Chatbot — follow-up (same session, DB loads history)")
-        result2 = run_chatbot(
-            user_message="What about the standard deduction under the old regime?",
-            session_id=result["session_id"],   # same session_id — DB loads history
-        )
-        print(f"   Status     : {'OK' if not result2['errors'] else 'ERRORS'}")
-        print(f"   Reply      : {result2['response'][:300]}...")
-        if result2["errors"]:
-            print(f"   Errors     : {result2['errors']}")
+        r2 = run_chatbot("And under the old regime?", session_id=r1["session_id"])
+        print("\n[2] follow-up (same session)")
+        print("   errors  :", r2["errors"])
+        print("   reply   :", r2["response"][:300])
 
     print("\n" + "=" * 60)
-    print("Smoke test complete.")
-    print("=" * 60)
