@@ -508,6 +508,19 @@
       padding: var(--space-2) var(--space-5);
     }
 
+    .feature-detail-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .feature-card-footer-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
     /* ══ Information / Compliance Strip ══════════════ */
     .info-strip {
       background-color: var(--color-surface);
@@ -1070,6 +1083,10 @@
         padding: var(--space-3) var(--space-4);
         flex-direction: column;
         align-items: flex-start;
+      }
+
+      .feature-detail-footer-actions {
+        width: 100%;
       }
 
       .feature-detail-footer .btn-card-cta--inline {
@@ -1653,13 +1670,22 @@
 
         <div class="feature-detail-footer">
           <span class="feature-detail-footer-note">
-            Detailed tax breakdown view will be enabled in a later milestone.
+            Detailed stored summary view is pending. Tax Computation is available for development testing and does not save tax records.
           </span>
-          <button
-            class="btn btn-primary btn-sm btn-card-cta btn-card-cta--inline" type="button" disabled aria-disabled="true" title="Not yet available"
-          >
-            View Full Summary
-          </button>
+          <div class="feature-detail-footer-actions">
+            <a
+              href="tax-computation.html"
+              class="btn btn-primary btn-sm btn-card-cta btn-card-cta--inline"
+              aria-label="Open Tax Computation (available for development testing)"
+            >
+              Calculate Tax
+            </a>
+            <button
+              class="btn btn-outline btn-sm btn-card-cta btn-card-cta--inline" type="button" disabled aria-disabled="true" title="Not yet available"
+            >
+              View Full Summary
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1779,9 +1805,16 @@
               </li>
             </ul>
           </div>
-          <div class="feature-card-footer">
-            <button
+          <div class="feature-card-footer feature-card-footer-stack">
+            <a
+              href="tax-computation.html"
               class="btn btn-primary btn-card-cta"
+              aria-label="Open Tax Computation (available for development testing)"
+            >
+              Calculate Tax (Dev Testing)
+            </a>
+            <button
+              class="btn btn-outline btn-card-cta"
               type="button"
               disabled
               aria-disabled="true"
