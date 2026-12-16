@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="TaxSathi Tax Computation — Compare Old and New Indian income tax regimes." />
+  <title>Tax Computation — TaxSathi</title>
+
+  <!-- Google Fonts: Inter (consistent with dashboard & chat) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared design system -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+
+  <style>
+    /* =====================================================
+       TaxSathi Tax Computation — Page, Form & Result Styles
+       Sprint 4, Phase C, Steps 6.1–6.8
+       Uses existing CSS custom properties from base.css.
+       ===================================================== */
+
+    body {
+      min-height: 100vh;
+      background-color: var(--color-bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ══ Top Navigation Bar (mirrors dashboard-nav / chat-nav) ══ */
+    .tax-nav {
+      background-color: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+      padding: var(--space-4) var(--space-8);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-modal);
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .nav-logo:hover { text-decoration: none; }
+
+    .nav-logo-icon {
+      width: 36px;
+      height: 36px;
+      background-color: var(--color-primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nav-logo-name {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .nav-logo-name span { color: var(--color-primary); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .nav-user-badge {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      background-color: var(--color-bg);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--color-border);
+      max-width: 200px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .nav-user-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #4ADE80;
+      flex-shrink: 0;
+    }
+
+    #taxUserEmail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    /* Ensure [hidden] always hides elements even when display:flex/grid is set */
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ══ Main Page Container ══ */
+    .tax-page {
+      flex: 1;
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: var(--space-8) var(--space-8) var(--space-16);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      min-width: 0;
+    }
+
+    .tax-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+
+    .tax-shell-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .tax-shell-header {
+      background: linear-gradient(130deg, var(--color-primary-dark) 0%, var(--color-primary) 60%, #2D9E60 100%);
+      padding: var(--space-6) var(--space-8);
+      color: var(--color-text-inverse);
+    }
+
+    .tax-shell-title {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      letter-spacing: -0.02em;
+      line-height: var(--line-height-tight);
+      margin-bottom: var(--space-2);
+    }
+
+    .tax-shell-subtitle {
+      font-size: var(--font-size-sm);
+      color: rgba(255, 255, 255, 0.88);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .tax-shell-body {
+      padding: var(--space-6) var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .dev-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      background-color: #FEF3C7;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      font-size: var(--font-size-sm);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .dev-notice-icon {
+      flex-shrink: 0;
+      font-size: 1.1rem;
+      line-height: 1.4;
+    }
+
+    .regime-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      background-color: var(--color-primary-light);
+      border: 1px solid #B7E1C9;
+      color: var(--color-primary-dark);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      font-size: var(--font-size-sm);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .section-info-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      font-size: var(--font-size-xs);
+      line-height: var(--line-height-relaxed);
+    }
+
+    /* ══ Form Layout & Section Cards ══ */
+    .tax-form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .tax-section-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+      padding: var(--space-6) var(--space-8);
+      margin: 0;
+      min-width: 0;
+    }
+
+    .tax-section-card:disabled {
+      opacity: 0.72;
+    }
+
+    .tax-section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-4);
+      margin-bottom: var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .tax-section-title {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .tax-section-desc {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      margin-top: var(--space-1);
+      line-height: var(--line-height-normal);
+    }
+
+    .tax-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5) var(--space-6);
+    }
+
+    .tax-form-grid--three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tax-form-span-full {
+      grid-column: 1 / -1;
+    }
+
+    .form-group {
+      min-width: 0;
+    }
+
+    .input-prefix-inr {
+      position: absolute;
+      left: var(--space-3);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-muted);
+      pointer-events: none;
+      z-index: var(--z-above);
+    }
+
+    .form-control.has-inr-prefix {
+      padding-left: var(--space-8);
+    }
+
+    select.form-control {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357606A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-3) center;
+      padding-right: var(--space-10);
+      cursor: pointer;
+    }
+
+    .checkbox-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      min-width: 0;
+    }
+
+    .checkbox-card:has(.form-check-input.is-invalid) {
+      border-color: var(--color-error);
+      background-color: #FFFAFA;
+    }
+
+    .form-check-input.is-invalid {
+      border-color: var(--color-error);
+    }
+
+    .tax-form-actions {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      padding: var(--space-5) var(--space-8);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+
+    .tax-actions-note {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-normal);
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .tax-actions-buttons {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    /* ══ Results & Status Region ═════════════════════ */
+    .tax-results-panel {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      padding: var(--space-6) var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      min-width: 0;
+    }
+
+    .tax-results-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .tax-results-title {
+      font-size: var(--font-size-xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .tax-results-meta {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      margin-top: var(--space-1);
+    }
+
+    .tax-state-box {
+      padding: var(--space-6);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-lg);
+      background-color: var(--color-bg);
+      text-align: center;
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-sm);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .tax-state-box--loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-3);
+      border-style: solid;
+    }
+
+    .tax-loading-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--color-border);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .tax-recommendation-card {
+      background: linear-gradient(135deg, var(--color-primary-light) 0%, #F4FBF7 100%);
+      border: 1px solid #A8D5BE;
+      border-radius: var(--radius-lg);
+      padding: var(--space-5) var(--space-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .tax-recommendation-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .tax-recommendation-label {
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-primary-dark);
+    }
+
+    .tax-recommendation-regime {
+      font-size: var(--font-size-xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-primary-dark);
+      margin-top: var(--space-1);
+      overflow-wrap: anywhere;
+    }
+
+    .tax-savings-box {
+      background-color: var(--color-surface);
+      border: 1px solid #B7E1C9;
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      text-align: right;
+      max-width: 100%;
+    }
+
+    .tax-savings-label {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+    }
+
+    .tax-savings-value {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-primary-dark);
+      overflow-wrap: anywhere;
+    }
+
+    .tax-summary-text {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-primary);
+      line-height: var(--line-height-relaxed);
+      overflow-wrap: anywhere;
+    }
+
+    .tax-disclaimer-text {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      border-top: 1px solid #CBE7D7;
+      padding-top: var(--space-2);
+    }
+
+    .regime-comparison-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+      align-items: start;
+    }
+
+    .regime-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .regime-card--recommended {
+      border-color: var(--color-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .regime-card-header {
+      padding: var(--space-4) var(--space-5);
+      background-color: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .regime-card--recommended .regime-card-header {
+      background-color: var(--color-primary-light);
+      border-bottom-color: #B7E1C9;
+    }
+
+    .regime-card-title {
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    .regime-outcome-banner {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .regime-outcome-banner--refund {
+      background-color: var(--color-success-bg);
+      color: var(--color-success);
+    }
+
+    .regime-outcome-banner--payable {
+      background-color: #FEF3C7;
+      color: #92400E;
+    }
+
+    .regime-outcome-banner--settled {
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+    }
+
+    .regime-outcome-label {
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .regime-outcome-amount {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      overflow-wrap: anywhere;
+    }
+
+    .regime-breakdown-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .regime-breakdown-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding: var(--space-2) var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+      font-size: var(--font-size-sm);
+    }
+
+    .regime-breakdown-row--highlight {
+      background-color: var(--color-bg);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .regime-breakdown-label {
+      color: var(--color-text-secondary);
+      min-width: 0;
+      flex: 1 1 160px;
+      overflow-wrap: anywhere;
+    }
+
+    .regime-breakdown-row--highlight .regime-breakdown-label {
+      color: var(--color-text-primary);
+    }
+
+    .regime-breakdown-value {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-semibold);
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+
+    .slab-section {
+      padding: var(--space-4) var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .slab-section-title {
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-text-secondary);
+    }
+
+    .slab-table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+    }
+
+    /* ══ Footer Compliance Strip (mirrors dashboard .info-strip) ══ */
+    .info-strip {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-4);
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .info-strip-icon {
+      font-size: 1.4rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .info-strip-text {
+      flex: 1;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-relaxed);
+      min-width: 0;
+    }
+
+    .info-strip-text strong {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .slab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--font-size-xs);
+      min-width: 340px;
+    }
+
+    .slab-table th,
+    .slab-table td {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+      text-align: left;
+    }
+
+    .slab-table th {
+      background-color: var(--color-bg);
+      color: var(--color-text-secondary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .slab-table td:not(:first-child),
+    .slab-table th:not(:first-child) {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .slab-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Skip navigation link */
+    .sr-only--focusable:focus,
+    .sr-only--focusable:focus-visible {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: var(--space-2) var(--space-5);
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+      background-color: var(--color-surface);
+      color: var(--color-primary);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-semibold);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      z-index: var(--z-tooltip);
+      display: inline-block;
+    }
+
+    @media (max-width: 840px) {
+      .regime-comparison-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .tax-savings-box {
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .tax-form-grid,
+      .tax-form-grid--three {
+        grid-template-columns: 1fr;
+      }
+
+      .tax-section-card,
+      .tax-results-panel {
+        padding: var(--space-5);
+      }
+
+      .tax-form-actions {
+        padding: var(--space-4) var(--space-5);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .tax-nav { padding: var(--space-3) var(--space-4); }
+      .nav-user-badge { display: none; }
+      .tax-page { padding: var(--space-4) var(--space-4) var(--space-10); }
+      .tax-shell-header { padding: var(--space-5) var(--space-4); }
+      .tax-shell-body { padding: var(--space-4); }
+      .tax-section-card,
+      .tax-results-panel { padding: var(--space-4); }
+      .tax-form-actions {
+        padding: var(--space-4);
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .tax-actions-buttons {
+        width: 100%;
+      }
+      .tax-actions-buttons .btn {
+        flex: 1;
+        justify-content: center;
+      }
+      .regime-breakdown-row {
+        padding: var(--space-2) var(--space-4);
+      }
+      .slab-section {
+        padding: var(--space-3) var(--space-4);
+      }
+      .info-strip {
+        padding: var(--space-3) var(--space-4);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .tax-shell-title { font-size: var(--font-size-xl); }
+      .tax-section-title { font-size: var(--font-size-base); }
+      .regime-breakdown-value { text-align: left; }
+    }
+
+    @media (max-width: 360px) {
+      .tax-nav { padding: var(--space-2) var(--space-3); }
+      .tax-page { padding: var(--space-3) var(--space-3) var(--space-8); }
+      .tax-section-card,
+      .tax-results-panel,
+      .tax-form-actions { padding: var(--space-3); }
+    }
+  </style>
+</head>
+
+<body>
+
+  <a href="#taxMain" class="sr-only sr-only--focusable">Skip to main content</a>
+
+  <!-- ══ Top Navigation ══════════════════════════════ -->
+  <nav class="tax-nav" role="navigation" aria-label="Main navigation">
+    <a href="dashboard.html" class="nav-logo" aria-label="TaxSathi dashboard home">
+      <div class="nav-logo-icon" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+             viewBox="0 0 24 24" fill="none"
+             stroke="white" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <line x1="6" y1="3" x2="18" y2="3"/>
+          <line x1="6" y1="8" x2="18" y2="8"/>
+          <line x1="6" y1="21" x2="18" y2="21"/>
+          <path d="M6 3h6a6 6 0 0 1 0 12H6l12 9"/>
+        </svg>
+      </div>
+      <span class="nav-logo-name">Tax<span>Sathi</span></span>
+    </a>
+
+    <div class="nav-actions">
+      <div class="nav-user-badge" id="taxUserBadge" aria-live="polite" title="Signed-in account">
+        <span class="nav-user-dot" aria-hidden="true"></span>
+        <span id="taxUserEmail">Authenticated</span>
+      </div>
+      <button
+        id="taxSignOutBtn"
+        class="btn btn-outline btn-sm"
+        type="button"
+        aria-label="Sign out of TaxSathi"
+      >
+        Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- ══ Main Content ════════════════════════════════ -->
+  <main class="tax-page" role="main" id="taxMain">
+
+    <div class="tax-topbar">
+      <a href="dashboard.html" class="btn btn-outline btn-sm" aria-label="Back to Dashboard">
+        ← Back to Dashboard
+      </a>
+    </div>
+
+    <div
+      id="taxSessionNotice"
+      class="alert alert-error"
+      role="alert"
+      aria-live="assertive"
+    ></div>
+
+    <!-- ══ Header & Notices ══════════════════════════ -->
+    <section class="tax-shell-card" aria-labelledby="taxComputationTitle">
+      <header class="tax-shell-header">
+        <h1 class="tax-shell-title" id="taxComputationTitle">Tax Computation</h1>
+        <p class="tax-shell-subtitle">
+          Enter your annual income, eligible deductions, and taxes already paid to compute an Old vs New regime comparison.
+        </p>
+      </header>
+
+      <div class="tax-shell-body">
+        <div class="dev-notice" role="note" aria-label="Development verification warning">
+          <span class="dev-notice-icon" aria-hidden="true">⚠️</span>
+          <div>
+            <strong>Development Notice:</strong> Computation is enabled for development testing, while tax rules and the provisional year
+            (<strong>AY 2026-27 / FY 2025-26</strong>) remain pending backend verification. Results are provisional backend-reported estimates and are not verified statutory tax calculations or financial advice.
+          </div>
+        </div>
+
+        <div class="regime-notice" role="note" aria-label="Regime comparison and persistence information">
+          <span class="dev-notice-icon" aria-hidden="true">⚖️</span>
+          <div>
+            <strong>Automatic Regime Comparison (Calculation Only):</strong> Both the <strong>New Tax Regime (Section 115BAC)</strong>
+            and the <strong>Old Tax Regime</strong> are calculated and compared automatically by the backend.
+            Calculating tax here does <strong>not</strong> save a tax record or update Dashboard Tax Summary metrics.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ Form-level Validation Summary ═════════════ -->
+    <div
+      id="taxFormValidationAlert"
+      class="alert alert-error"
+      role="alert"
+      aria-live="assertive"
+    ></div>
+
+    <!-- ══ Financial Input Form ══════════════════════ -->
+    <form id="taxComputationForm" class="tax-form" novalidate aria-label="Tax computation financial input form">
+
+      <!-- ── 1. Basic Details ───────────────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">Basic Details</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">1. Basic Details</h2>
+            <p class="tax-section-desc">Tax year alignment and optional age slab context.</p>
+          </div>
+          <span class="badge badge-accent">Provisional: AY 2026-27</span>
+        </div>
+
+        <div class="tax-form-grid tax-form-grid--three">
+          <div class="form-group">
+            <label class="form-label" for="assessmentYear">
+              Assessment Year <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="assessmentYear"
+              name="assessment_year"
+              class="form-control"
+              required
+              aria-describedby="assessmentYearHint assessmentYearError"
+            ></select>
+            <p class="field-hint" id="assessmentYearHint">Paired automatically with Financial Year.</p>
+            <p class="field-error" id="assessmentYearError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="financialYear">
+              Financial Year <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="financialYear"
+              name="financial_year"
+              class="form-control"
+              required
+              aria-describedby="financialYearHint financialYearError"
+            ></select>
+            <p class="field-hint" id="financialYearHint">Only FY 2025-26 is provisionally enabled pending backend confirmation.</p>
+            <p class="field-error" id="financialYearError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="dateOfBirth">Date of Birth (Optional)</label>
+            <input
+              type="date"
+              id="dateOfBirth"
+              name="date_of_birth"
+              class="form-control"
+              aria-describedby="dateOfBirthHint dateOfBirthError"
+            />
+            <p class="field-hint" id="dateOfBirthHint">
+              YYYY-MM-DD. Omitting DOB causes the current backend to assume a non-senior taxpayer (under 60).
+            </p>
+            <p class="field-error" id="dateOfBirthError" role="alert"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 2. Salary Income ───────────────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">Salary Income</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">2. Salary Income</h2>
+            <p class="tax-section-desc">Enter annual amounts in INR (₹) as per Form 16 Part B. Leave blank for ₹0.</p>
+          </div>
+          <span class="badge badge-primary">Annual (INR)</span>
+        </div>
+
+        <div class="tax-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="grossSalary">Gross Salary u/s 17(1) (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="grossSalary"
+                name="gross_salary"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="grossSalaryHint grossSalaryError"
+              />
+            </div>
+            <p class="field-hint" id="grossSalaryHint">
+              Annual salary u/s 17(1), excluding perquisites u/s 17(2) and profits in lieu u/s 17(3) entered separately below.
+            </p>
+            <p class="field-error" id="grossSalaryError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="perquisites172">Value of Perquisites u/s 17(2) (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="perquisites172"
+                name="perquisites_17_2"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="perquisites172Hint perquisites172Error"
+              />
+            </div>
+            <p class="field-hint" id="perquisites172Hint">Employer-provided taxable perquisites for the year.</p>
+            <p class="field-error" id="perquisites172Error" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="profitsInLieu173">Profits in Lieu of Salary u/s 17(3) (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="profitsInLieu173"
+                name="profits_in_lieu_17_3"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="profitsInLieu173Hint profitsInLieu173Error"
+              />
+            </div>
+            <p class="field-hint" id="profitsInLieu173Hint">Annual terminal compensation or bonus in lieu of salary.</p>
+            <p class="field-error" id="profitsInLieu173Error" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hraReceived">HRA Received from Employer (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="hraReceived"
+                name="hra_received"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="hraReceivedHint hraReceivedError"
+              />
+            </div>
+            <p class="field-hint" id="hraReceivedHint">
+              Annual HRA received from employer. Keep this included in Gross Salary u/s 17(1) above — entered here only for HRA exemption calculation, not as additional salary income.
+            </p>
+            <p class="field-error" id="hraReceivedError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="actualRentPaid">Actual Rent Paid (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="actualRentPaid"
+                name="actual_rent_paid"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="actualRentPaidHint actualRentPaidError"
+              />
+            </div>
+            <p class="field-hint" id="actualRentPaidHint">Total annual house rent paid for HRA exemption calculation.</p>
+            <p class="field-error" id="actualRentPaidError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="professionalTax">Professional Tax u/s 16(iii) (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="professionalTax"
+                name="professional_tax"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="professionalTaxHint professionalTaxError"
+              />
+            </div>
+            <p class="field-hint" id="professionalTaxHint">Annual tax on employment deducted by employer.</p>
+            <p class="field-error" id="professionalTaxError" role="alert"></p>
+          </div>
+
+          <div class="form-group tax-form-span-full">
+            <div class="checkbox-card">
+              <label class="form-check" for="isMetroCity">
+                <input
+                  type="checkbox"
+                  id="isMetroCity"
+                  name="is_metro_city"
+                  class="form-check-input"
+                  aria-describedby="isMetroCityHint isMetroCityError"
+                />
+                <span class="form-check-label">
+                  <strong>Residing in a Metro City</strong> (Delhi, Mumbai, Kolkata, or Chennai)
+                </span>
+              </label>
+              <p class="field-hint" id="isMetroCityHint">Used by the backend to determine the HRA percentage slab.</p>
+              <p class="field-error" id="isMetroCityError" role="alert"></p>
+            </div>
+          </div>
+
+          <div class="tax-form-span-full section-info-banner" role="note">
+            <span aria-hidden="true">ℹ️</span>
+            <span>
+              Standard Deduction u/s 16(ia) is calculated automatically by the backend and does not need manual entry.
+            </span>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 3. House Property ──────────────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">House Property</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">3. House Property</h2>
+            <p class="tax-section-desc">Self-occupied housing loan interest in INR (₹ / year).</p>
+          </div>
+          <span class="badge badge-primary">Annual (INR)</span>
+        </div>
+
+        <div class="tax-form-grid">
+          <div class="form-group tax-form-span-full">
+            <label class="form-label" for="housingLoanInterest">Housing Loan Interest u/s 24(b) (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="housingLoanInterest"
+                name="housing_loan_interest"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="housingLoanInterestHint housingLoanInterestError"
+              />
+            </div>
+            <p class="field-hint" id="housingLoanInterestHint">
+              Annual interest paid on borrowed capital for a self-occupied property (currently considered by the backend under the Old Regime).
+            </p>
+            <p class="field-error" id="housingLoanInterestError" role="alert"></p>
+          </div>
+
+          <div class="tax-form-span-full section-info-banner" role="note">
+            <span aria-hidden="true">⚠️</span>
+            <span>
+              <strong>Rental Property Computation Unsupported:</strong> Let-out rental income and municipal taxes paid are currently unsupported pending backend verification.
+            </span>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 4. Other Income ────────────────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">Other Income</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">4. Other Income</h2>
+            <p class="tax-section-desc">Annual interest, dividend, and miscellaneous income in INR (₹). Leave blank for ₹0.</p>
+          </div>
+          <span class="badge badge-primary">Annual (INR)</span>
+        </div>
+
+        <div class="tax-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="savingsInterest">Savings Bank Interest (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="savingsInterest"
+                name="savings_interest"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="savingsInterestHint savingsInterestError"
+              />
+            </div>
+            <p class="field-hint" id="savingsInterestHint">Annual interest earned from savings bank accounts.</p>
+            <p class="field-error" id="savingsInterestError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="fixedDepositInterest">Fixed / Recurring Deposit Interest (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="fixedDepositInterest"
+                name="fixed_deposit_interest"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="fixedDepositInterestHint fixedDepositInterestError"
+              />
+            </div>
+            <p class="field-hint" id="fixedDepositInterestHint">Total annual interest from FDs and RDs.</p>
+            <p class="field-error" id="fixedDepositInterestError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="dividendIncome">Dividend Income (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="dividendIncome"
+                name="dividend_income"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="dividendIncomeHint dividendIncomeError"
+              />
+            </div>
+            <p class="field-hint" id="dividendIncomeHint">Annual dividends received from shares or mutual funds.</p>
+            <p class="field-error" id="dividendIncomeError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="otherIncome">Other Taxable Income (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="otherIncome"
+                name="other_income"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="otherIncomeHint otherIncomeError"
+              />
+            </div>
+            <p class="field-hint" id="otherIncomeHint">
+              Eligible Income from Other Sources only. Do not enter unsupported categories (such as rental property or capital gains) here just to force a computation.
+            </p>
+            <p class="field-error" id="otherIncomeError" role="alert"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 5. Chapter VI-A Deductions ─────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">Chapter VI-A Deductions</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">5. Chapter VI-A Deductions</h2>
+            <p class="tax-section-desc">Annual eligible investments and expenses in INR (₹) evaluated under the Old Regime.</p>
+          </div>
+          <span class="badge badge-primary">Annual (INR)</span>
+        </div>
+
+        <div class="tax-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="section80c">Section 80C Investments &amp; Expenses (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80c"
+                name="section_80c"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80cHint section80cError"
+              />
+            </div>
+            <p class="field-hint" id="section80cHint">EPF, PPF, ELSS, LIC, tuition fees, home loan principal.</p>
+            <p class="field-error" id="section80cError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80ccc">Section 80CCC Pension Fund (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80ccc"
+                name="section_80ccc"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80cccHint section80cccError"
+              />
+            </div>
+            <p class="field-hint" id="section80cccHint">Annual annuity / pension plan contributions.</p>
+            <p class="field-error" id="section80cccError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80ccd1">Section 80CCD(1) NPS Employee Contribution (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80ccd1"
+                name="section_80ccd_1"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80ccd1Hint section80ccd1Error"
+              />
+            </div>
+            <p class="field-hint" id="section80ccd1Hint">Annual employee contribution to National Pension System.</p>
+            <p class="field-error" id="section80ccd1Error" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80ccd1b">Section 80CCD(1B) Additional NPS (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80ccd1b"
+                name="section_80ccd_1b"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80ccd1bHint section80ccd1bError"
+              />
+            </div>
+            <p class="field-hint" id="section80ccd1bHint">Additional annual NPS Tier-1 contribution.</p>
+            <p class="field-error" id="section80ccd1bError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80dSelfFamily">Section 80D Health Insurance — Self &amp; Family (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80dSelfFamily"
+                name="section_80d_self_family"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80dSelfFamilyHint section80dSelfFamilyError"
+              />
+            </div>
+            <p class="field-hint" id="section80dSelfFamilyHint">Annual medical insurance premium for self, spouse, and children.</p>
+            <p class="field-error" id="section80dSelfFamilyError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80dParents">Section 80D Health Insurance — Parents (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80dParents"
+                name="section_80d_parents"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80dParentsHint section80dParentsError"
+              />
+            </div>
+            <p class="field-hint" id="section80dParentsHint">Annual medical insurance premium paid for parents.</p>
+            <p class="field-error" id="section80dParentsError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80e">Section 80E Education Loan Interest (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80e"
+                name="section_80e"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80eHint section80eError"
+              />
+            </div>
+            <p class="field-hint" id="section80eHint">Annual interest paid on higher education loan.</p>
+            <p class="field-error" id="section80eError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="section80g">Section 80G Eligible Donations (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="section80g"
+                name="section_80g"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="section80gHint section80gError"
+              />
+            </div>
+            <p class="field-hint" id="section80gHint">Annual eligible donations to approved funds or charities.</p>
+            <p class="field-error" id="section80gError" role="alert"></p>
+          </div>
+
+          <div class="form-group tax-form-span-full">
+            <div class="checkbox-card">
+              <label class="form-check" for="parentsAreSeniorCitizens">
+                <input
+                  type="checkbox"
+                  id="parentsAreSeniorCitizens"
+                  name="parents_are_senior_citizens"
+                  class="form-check-input"
+                  aria-describedby="parentsSeniorHint parentsAreSeniorCitizensError"
+                />
+                <span class="form-check-label">
+                  <strong>Parents are Senior Citizens (age 60 or above)</strong>
+                </span>
+              </label>
+              <p class="field-hint" id="parentsSeniorHint">Used by the backend when evaluating Section 80D deductions for parents.</p>
+              <p class="field-error" id="parentsAreSeniorCitizensError" role="alert"></p>
+            </div>
+          </div>
+
+          <div class="tax-form-span-full section-info-banner" role="note">
+            <span aria-hidden="true">ℹ️</span>
+            <span>
+              Section 80TTA / 80TTB interest deduction and backend deduction limits are evaluated on the server and remain subject to backend rule verification.
+            </span>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 6. Taxes Already Paid ──────────────────── -->
+      <fieldset class="tax-section-card">
+        <legend class="sr-only">Taxes Already Paid</legend>
+        <div class="tax-section-header">
+          <div>
+            <h2 class="tax-section-title">6. Taxes Already Paid</h2>
+            <p class="tax-section-desc">Annual TDS, advance tax, and self-assessment tax deposited in INR (₹).</p>
+          </div>
+          <span class="badge badge-primary">Annual (INR)</span>
+        </div>
+
+        <div class="tax-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="tdsSalary">TDS on Salary — Form 16 Part A (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="tdsSalary"
+                name="tds_salary"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="tdsSalaryHint tdsSalaryError"
+              />
+            </div>
+            <p class="field-hint" id="tdsSalaryHint">Annual tax deducted at source from salary.</p>
+            <p class="field-error" id="tdsSalaryError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="tdsOther">TDS from Other Sources — Form 26AS (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="tdsOther"
+                name="tds_other"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="tdsOtherHint tdsOtherError"
+              />
+            </div>
+            <p class="field-hint" id="tdsOtherHint">Annual TDS on interest, dividends, or other receipts.</p>
+            <p class="field-error" id="tdsOtherError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="advanceTax">Advance Tax Paid (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="advanceTax"
+                name="advance_tax"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="advanceTaxHint advanceTaxError"
+              />
+            </div>
+            <p class="field-hint" id="advanceTaxHint">Total advance tax installments deposited during the financial year.</p>
+            <p class="field-error" id="advanceTaxError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="selfAssessmentTax">Self-Assessment Tax u/s 140A (₹ / year)</label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="selfAssessmentTax"
+                name="self_assessment_tax"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="0"
+                aria-describedby="selfAssessmentTaxHint selfAssessmentTaxError"
+              />
+            </div>
+            <p class="field-hint" id="selfAssessmentTaxHint">Self-assessment tax paid prior to filing.</p>
+            <p class="field-error" id="selfAssessmentTaxError" role="alert"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── Form Actions ───────────────────────────── -->
+      <div class="tax-form-actions">
+        <p class="tax-actions-note">
+          Calculation runs via the backend API for development testing only and does not save tax records or profiles.
+        </p>
+        <div class="tax-actions-buttons">
+          <button
+            type="reset"
+            id="resetTaxFormBtn"
+            class="btn btn-outline"
+          >
+            Reset Form
+          </button>
+          <button
+            type="submit"
+            id="calculateTaxBtn"
+            class="btn btn-primary"
+          >
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-text">Calculate &amp; Compare</span>
+          </button>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- ══ Computation Results & Status Region ═══════ -->
+    <section
+      id="taxResultsSection"
+      class="tax-results-panel"
+      aria-labelledby="taxResultsHeading"
+      aria-live="polite"
+      aria-busy="false"
+    >
+      <div class="tax-results-header">
+        <div>
+          <h2 class="tax-results-title" id="taxResultsHeading">Regime Comparison Results</h2>
+          <p class="tax-results-meta" id="taxResultsMeta">Provisional development output from POST /tax/compute</p>
+        </div>
+        <span class="badge badge-accent">Provisional Estimate</span>
+      </div>
+
+      <p class="sr-only" id="taxStatusAnnouncement" role="status" aria-live="polite"></p>
+
+      <div id="taxInitialState" class="tax-state-box">
+        Enter your annual financial details above and select <strong>Calculate &amp; Compare</strong> to view a provisional Old vs New tax regime breakdown.
+      </div>
+
+      <div id="taxLoadingState" class="tax-state-box tax-state-box--loading" hidden>
+        <span class="tax-loading-spinner" aria-hidden="true"></span>
+        <span>Calculating provisional Old and New tax regime comparison…</span>
+      </div>
+
+      <div
+        id="taxApiErrorAlert"
+        class="alert alert-error"
+        role="alert"
+        aria-live="assertive"
+      ></div>
+
+      <div id="taxResultContent" hidden></div>
+    </section>
+
+    <!-- ══ Footer Compliance / Calculation Notice Strip ══ -->
+    <div class="info-strip" role="note" aria-label="Tax computation storage and compliance notice">
+      <span class="info-strip-icon" aria-hidden="true">🏛️</span>
+      <div class="info-strip-text">
+        <strong>Provisional Computation Only</strong> &nbsp;—&nbsp;
+        Tax Computation uses the authenticated backend endpoint for temporary development comparison.
+        Running a calculation does not persist tax records, create an ITR filing, or modify your stored Dashboard Tax Summary metrics.
+      </div>
+    </div>
+
+  </main>
+
+  <script type="module" src="js/tax-computation.js"></script>
+
+</body>
+</html>
