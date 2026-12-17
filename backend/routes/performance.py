@@ -1,14 +1,16 @@
+import os
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from controllers.database_ops import get_schema_migration_status
 from controllers.itr_pipeline import validate_cbdt_rules
 from controllers.tax_computation import calculate_and_compare_taxes
-from database import get_db
+from database import check_database_connectivity, get_db
 from middleware.auth import get_current_admin, get_current_user
 from middleware.performance import performance_monitor
 from schemas.itr_pipeline import CBDTValidationRequest
@@ -149,3 +151,67 @@ def run_subsystem_benchmark(
         sla_threshold_ms=250.0,
         within_sla=within_sla,
     )
+
+
+@router.get(
+    "/slow-routes",
+    summary="Identify slow API endpoints exceeding SLA latency threshold",
+    description="Surfaces endpoints whose p95 or average latency exceeds threshold_ms for optimization.",
+)
+def get_slow_routes_report(
+    threshold_ms: float = Query(default=100.0, ge=1.0, le=10000.0),
+) -> dict[str, Any]:
+    """Return endpoints exceeding the target latency threshold."""
+    slow_routes = performance_monitor.get_slow_routes(threshold_ms=threshold_ms)
+    return {
+        "threshold_ms": threshold_ms,
+        "slow_route_count": len(slow_routes),
+        "slow_routes": slow_routes,
+    }
+
+
+@router.get(
+    "/system-readiness",
+    summary="Comprehensive backend readiness and SLA compliance report",
+    description="Checks database driver connectivity, pending migrations, JWT config, and runtime error budget.",
+)
+def get_system_readiness(
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Evaluate production and integration readiness across all backend subsystems."""
+    db_status = check_database_connectivity()
+    schema_status = get_schema_migration_status(db)
+    perf_snapshot = performance_monitor.get_snapshot()
+
+    jwt_configured = bool(os.getenv("JWT_SECRET"))
+    gemini_configured = bool(os.getenv("GEMINI_API_KEY"))
+
+    ready = (
+        db_status.get("status") == "connected"
+        and len(schema_status.get("missing_tables", [])) == 0
+        and jwt_configured
+    )
+
+    return {
+        "ready": ready,
+        "database": {
+            "status": db_status.get("status"),
+            "driver": db_status.get("driver"),
+            "latency_ms": db_status.get("latency_ms"),
+        },
+        "schema": {
+            "migrations_up_to_date": schema_status.get("migrations_up_to_date"),
+            "current_alembic_revision": schema_status.get("current_alembic_revision"),
+            "expected_head_revision": schema_status.get("expected_head_revision"),
+            "missing_tables": schema_status.get("missing_tables"),
+        },
+        "configuration": {
+            "jwt_secret_configured": jwt_configured,
+            "gemini_api_configured": gemini_configured,
+        },
+        "telemetry": {
+            "total_requests": perf_snapshot.get("total_requests", 0),
+            "overall_error_rate_percent": perf_snapshot.get("overall_error_rate_percent", 0.0),
+            "overall_avg_latency_ms": perf_snapshot.get("overall_avg_latency_ms", 0.0),
+        },
+    }

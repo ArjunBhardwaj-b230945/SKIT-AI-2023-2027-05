@@ -4,6 +4,7 @@ from sqlalchemy import delete
 
 from main import app
 from database import Base, SessionLocal, engine
+from middleware.rate_limiter import rate_limiter
 from models.user import User
 from models.tax_record import TaxRecord
 from models.chat import ChatMessageModel
@@ -15,6 +16,7 @@ from models.itr_pipeline import DocumentUploadModel, ITRPipelineSessionModel
 
 @pytest.fixture
 def client():
+    rate_limiter.reset()
     Base.metadata.create_all(bind=engine)
 
     with SessionLocal() as db:
@@ -27,6 +29,7 @@ def client():
         db.execute(delete(TaxRecord))
         db.execute(delete(User))
         db.commit()
+    rate_limiter.reset()
 
     with TestClient(app) as test_client:
         yield test_client
@@ -41,3 +44,4 @@ def client():
         db.execute(delete(TaxRecord))
         db.execute(delete(User))
         db.commit()
+    rate_limiter.reset()

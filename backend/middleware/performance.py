@@ -98,6 +98,22 @@ class APIPerformanceMonitor:
                 "endpoints": endpoints,
             }
 
+    def get_slow_routes(self, threshold_ms: float = 100.0) -> list[dict[str, Any]]:
+        """Identify routes whose p95 or average latency exceeds the configured threshold."""
+        snapshot = self.get_snapshot()
+        slow: list[dict[str, Any]] = []
+        for route, stats in snapshot["endpoints"].items():
+            if stats["p95_ms"] > threshold_ms or stats["avg_ms"] > threshold_ms:
+                slow.append({
+                    "route": route,
+                    "avg_ms": stats["avg_ms"],
+                    "p95_ms": stats["p95_ms"],
+                    "max_ms": stats["max_ms"],
+                    "count": stats["count"],
+                    "error_rate_percent": stats["error_rate_percent"],
+                })
+        return sorted(slow, key=lambda item: item["p95_ms"], reverse=True)
+
     def reset(self) -> None:
         """Reset recorded telemetry counters."""
         with self._lock:

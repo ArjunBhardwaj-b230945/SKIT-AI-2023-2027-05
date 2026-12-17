@@ -41,6 +41,7 @@ class DatabaseHealthResponse(BaseModel):
     """Detailed health and performance status of the database subsystem."""
     status: str
     database: str
+    driver: str | None = None
     latency_ms: float | None = None
     pool: DatabasePoolDiagnostics | None = None
     table_counts: dict[str, int] = Field(default_factory=dict)
