@@ -54,6 +54,7 @@ def get_detailed_database_health(db: Session) -> dict[str, Any]:
     return {
         "status": "healthy" if connectivity.get("status") == "connected" else "unhealthy",
         "database": connectivity.get("status", "unknown"),
+        "driver": connectivity.get("driver"),
         "latency_ms": connectivity.get("latency_ms"),
         "pool": connectivity.get("pool"),
         "table_counts": table_counts,

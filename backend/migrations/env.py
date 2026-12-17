@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 load_dotenv(BASE_DIR.parent / ".env")
 
-from database import Base
+from database import Base, resolve_database_url_and_connect_args
 
 # Import models so their tables are registered with Base.metadata.
 from models.user import User  # noqa: E402, F401
@@ -36,10 +36,12 @@ if not database_url:
         "before running database migrations."
     )
 
+resolved_url, resolved_connect_args, _ = resolve_database_url_and_connect_args(database_url)
+
 # Escape percent characters for ConfigParser interpolation.
 config.set_main_option(
     "sqlalchemy.url",
-    database_url.replace("%", "%%"),
+    resolved_url.replace("%", "%%"),
 )
 
 target_metadata = Base.metadata
@@ -68,6 +70,7 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=resolved_connect_args,
     )
 
     with connectable.connect() as connection:

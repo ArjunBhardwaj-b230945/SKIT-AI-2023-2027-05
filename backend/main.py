@@ -17,6 +17,7 @@ load_dotenv(BASE_DIR / ".env")
 
 from database import engine
 from middleware.performance import RequestTimingMiddleware
+from middleware.rate_limiter import RateLimitMiddleware
 from routes.auth import router as auth_router
 from routes.protected import router as protected_router
 from routes.tax_record import router as tax_record_router
@@ -36,7 +37,8 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Attach request latency & correlation ID middleware.
+# Attach rate limiter (inner) and request latency & correlation ID middleware (outer).
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(RequestTimingMiddleware)
 
 # Configure CORS using environment variables, with safe local dev defaults for frontend integration.
