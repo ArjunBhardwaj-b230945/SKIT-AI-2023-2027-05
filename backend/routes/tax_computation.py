@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, status
+import json
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from controllers.pdf_generator import generate_itr_receipt_pdf
 from controllers.tax_computation import (
     calculate_and_compare_taxes,
+    get_user_itr_filing_by_id,
     list_user_itr_filings,
     list_user_tax_profiles,
     reconcile_documents,
@@ -128,4 +131,68 @@ def get_itr_filings(
     return list_user_itr_filings(
         db=db,
         user_id=current_user["id"],
+    )
+
+
+@router.get(
+    "/itr/filings/{filing_id}",
+    response_model=ITRFilingResponse,
+    summary="Get a specific submitted ITR filing",
+    description="Fetch detailed acknowledgement and tax summary for a single ITR filing by ID.",
+)
+def get_itr_filing_detail(
+    filing_id: int,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Retrieve a single submitted ITR filing record."""
+    is_admin = current_user.get("role") == "admin"
+    return get_user_itr_filing_by_id(
+        db=db,
+        filing_id=filing_id,
+        user_id=current_user["id"],
+        is_admin=is_admin,
+    )
+
+
+@router.get(
+    "/itr/filings/{filing_id}/receipt",
+    summary="Download official ITR filing acknowledgement receipt (PDF or JSON)",
+    description="Authenticated download of the official ITR-V acknowledgement receipt for a submitted filing.",
+)
+def download_itr_receipt(
+    filing_id: int,
+    format: str = Query(default="pdf", description="Download format: 'pdf' or 'json'"),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream official ITR acknowledgement receipt document."""
+    is_admin = current_user.get("role") == "admin"
+    filing = get_user_itr_filing_by_id(
+        db=db,
+        filing_id=filing_id,
+        user_id=current_user["id"],
+        is_admin=is_admin,
+    )
+    ack = filing["acknowledgement_number"]
+    fmt = format.strip().lower()
+
+    if fmt == "json":
+        return Response(
+            content=json.dumps(filing, indent=2).encode("utf-8"),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="ITR_Receipt_{ack}.json"'},
+        )
+
+    if fmt == "pdf":
+        pdf_bytes = generate_itr_receipt_pdf(filing)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="ITR_Receipt_{ack}.pdf"'},
+        )
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Unsupported receipt format. Allowed values: 'pdf', 'json'.",
     )

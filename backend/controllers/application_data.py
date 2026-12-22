@@ -63,7 +63,11 @@ def get_application_dashboard(db: Session, user_id: int) -> dict[str, Any]:
             tax_records = []
 
     drafts = sum(1 for r in tax_records if r.filing_status == "draft")
-    total_tax = sum(r.total_tax_payable for r in tax_records)
+    total_tax = (
+        sum(r.total_tax_payable for r in tax_records)
+        if tax_records
+        else sum(f.total_tax_payable for f in filings)
+    )
 
     # Chat sessions
     chat_sessions_count = 0

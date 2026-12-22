@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from controllers.pdf_generator import generate_itr_draft_pdf
 from controllers.tax_computation import compute_new_regime, compute_old_regime
 from models.itr_pipeline import DocumentUploadModel, ITRPipelineSessionModel
 from schemas.itr_pipeline import (
@@ -551,3 +552,63 @@ def get_pipeline_session_status(
         "cbdt_error_summary": row.interrupt_message,
         "loop_count": row.loop_count,
     }
+
+
+def list_user_pipeline_sessions(
+    db: Session,
+    user_id: int,
+) -> list[dict[str, Any]]:
+    """List all ITR generation pipeline sessions belonging to the user."""
+    rows = db.scalars(
+        select(ITRPipelineSessionModel)
+        .where(ITRPipelineSessionModel.user_id == user_id)
+        .order_by(desc(ITRPipelineSessionModel.updated_at))
+    ).all()
+
+    return [
+        {
+            "thread_id": row.thread_id,
+            "status": row.status,
+            "interrupted": bool(row.interrupted),
+            "interrupt_node": row.interrupt_node,
+            "loop_count": row.loop_count,
+            "has_draft": bool(row.draft_itr_payload),
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        }
+        for row in rows
+    ]
+
+
+def build_pipeline_draft_download(
+    db: Session,
+    thread_id: str,
+    user_id: int,
+    file_format: str = "pdf",
+) -> tuple[bytes, str, str]:
+    """
+    Generate downloadable ITR-1 draft payload in PDF or JSON format.
+    Returns (content_bytes, media_type, filename).
+    """
+    session_data = get_pipeline_session_status(db=db, thread_id=thread_id, user_id=user_id)
+    draft_itr1 = session_data.get("draft_itr1")
+
+    if not draft_itr1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ITR draft is not yet available for this session. Resolve any pending interrupts first.",
+        )
+
+    fmt = file_format.strip().lower()
+    if fmt == "json":
+        content = json.dumps(draft_itr1, indent=2).encode("utf-8")
+        return content, "application/json", f"ITR1_Draft_{thread_id[:8]}.json"
+
+    if fmt == "pdf":
+        pdf_bytes = generate_itr_draft_pdf(thread_id=thread_id, draft_itr1=draft_itr1)
+        return pdf_bytes, "application/pdf", f"ITR1_Draft_{thread_id[:8]}.pdf"
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Unsupported download format. Allowed values: 'pdf', 'json'.",
+    )

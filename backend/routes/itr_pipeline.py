@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from controllers.itr_pipeline import (
+    build_pipeline_draft_download,
     delete_user_document,
     get_pipeline_session_status,
     get_user_document,
     list_user_documents,
+    list_user_pipeline_sessions,
     resume_itr_pipeline_session,
     run_itr_pipeline_session,
     store_parsed_document,
@@ -133,6 +135,19 @@ def resume_itr_pipeline(
 
 
 @router.get(
+    "/itr/pipeline/sessions",
+    summary="List all ITR pipeline sessions for user",
+    description="Returns chronological list of ITR-1 draft generation sessions with status and draft availability.",
+)
+def get_all_itr_pipeline_sessions(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List user's ITR generation pipeline runs."""
+    return list_user_pipeline_sessions(db=db, user_id=current_user["id"])
+
+
+@router.get(
     "/itr/pipeline/sessions/{thread_id}",
     response_model=ITRPipelineResponse,
     summary="Get ITR pipeline session status",
@@ -144,3 +159,28 @@ def get_itr_pipeline_session(
 ):
     """Retrieve persisted state of an ITR generation session."""
     return get_pipeline_session_status(db=db, thread_id=thread_id, user_id=current_user["id"])
+
+
+@router.get(
+    "/itr/pipeline/sessions/{thread_id}/download",
+    summary="Download generated ITR-1 draft document (PDF or JSON)",
+    description="Authenticated binary download returning the ITR-1 draft return summary as PDF or JSON.",
+)
+def download_itr_draft(
+    thread_id: str,
+    format: str = Query(default="pdf", description="Download format: 'pdf' or 'json'"),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream generated ITR-1 draft document for the authenticated user."""
+    content, media_type, filename = build_pipeline_draft_download(
+        db=db,
+        thread_id=thread_id,
+        user_id=current_user["id"],
+        file_format=format,
+    )
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

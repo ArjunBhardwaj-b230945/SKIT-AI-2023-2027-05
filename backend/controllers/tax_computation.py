@@ -523,3 +523,45 @@ def list_user_itr_filings(db: Session, user_id: int) -> list[dict[str, Any]]:
         }
         for f in filings
     ]
+
+
+def get_user_itr_filing_by_id(
+    db: Session,
+    filing_id: int,
+    user_id: int,
+    is_admin: bool = False,
+) -> dict[str, Any]:
+    """Retrieve a specific finalized ITR filing record by ID with user ownership check."""
+    filing = db.get(ITRFilingModel, filing_id)
+    if not filing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"ITR filing with ID {filing_id} not found",
+        )
+    if filing.user_id != user_id and not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this ITR filing",
+        )
+
+    return {
+        "id": filing.id,
+        "user_id": filing.user_id,
+        "acknowledgement_number": filing.acknowledgement_number,
+        "assessment_year": filing.assessment_year,
+        "financial_year": filing.financial_year,
+        "itr_type": filing.itr_type,
+        "filing_status": filing.filing_status,
+        "pan_number": filing.pan_number,
+        "gross_total_income": filing.gross_total_income,
+        "total_deductions": filing.total_deductions,
+        "taxable_income": filing.taxable_income,
+        "total_tax_payable": filing.total_tax_payable,
+        "taxes_paid": filing.taxes_paid,
+        "refund_or_payable": filing.refund_or_payable,
+        "computation_payload": filing.get_computation_dict(),
+        "verification_mode": filing.verification_mode,
+        "verification_status": filing.verification_status,
+        "submission_timestamp": filing.submission_timestamp.isoformat(),
+        "created_at": filing.created_at.isoformat(),
+    }
