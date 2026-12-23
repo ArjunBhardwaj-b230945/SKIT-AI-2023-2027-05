@@ -9,6 +9,7 @@
  *   chatPost(endpoint, body, token)      — authenticated POST for AI chat
  *   apiGet(endpoint, token)              — authenticated GET for data endpoints
  *   apiAuthPost(endpoint, body, token)   — authenticated POST for tax / ITR endpoints
+ *   apiDownload(endpoint, token, name)   — authenticated GET for binary/JSON file downloads
  *   ENDPOINTS, CHAT_ENDPOINTS            — endpoint path constants
  */
 
@@ -36,8 +37,12 @@ export const ENDPOINTS = {
   TAX_PROFILES:         '/tax/profiles',
 
   // ── ITR Filing Pipeline ─────────────────────────
-  ITR_SUBMIT:   '/itr/submit',
-  ITR_FILINGS:  '/itr/filings',
+  ITR_SUBMIT:            '/itr/submit',
+  ITR_FILINGS:           '/itr/filings',
+  ITR_VALIDATE_CBDT:     '/itr/validate-cbdt',
+  ITR_PIPELINE_GENERATE: '/itr/pipeline/generate',
+  ITR_PIPELINE_RESUME:   '/itr/pipeline/resume',
+  ITR_PIPELINE_SESSIONS: '/itr/pipeline/sessions',
 
   // ── Application Dashboard & Export ──────────────
   APP_DASHBOARD: '/application/dashboard',
@@ -239,6 +244,88 @@ export async function apiAuthPost(endpoint, body, token) {
   };
 }
 
+
+/**
+ * Extracts a safe basename filename from a Content-Disposition header.
+ * Falls back to defaultFilename if absent or invalid.
+ *
+ * @param {string|null} headerValue
+ * @param {string} defaultFilename
+ * @returns {string}
+ */
+function parseDownloadFilename(headerValue, defaultFilename) {
+  if (!headerValue || typeof headerValue !== 'string') return defaultFilename;
+
+  const utf8Match = headerValue.match(/filename\*=UTF-8''([^;]+)/i);
+  const stdMatch  = headerValue.match(/filename="?([^";]+)"?/i);
+  const rawName   = utf8Match ? utf8Match[1] : (stdMatch ? stdMatch[1] : '');
+
+  if (!rawName) return defaultFilename;
+
+  try {
+    const decoded = decodeURIComponent(rawName).trim();
+    const safe    = decoded.replace(/[\\/:"*?<>|]/g, '_');
+    return safe || defaultFilename;
+  } catch (_) {
+    return defaultFilename;
+  }
+}
+
+/**
+ * Makes an authenticated GET request to download a binary (PDF) or JSON file
+ * with Bearer auth and parses the filename from Content-Disposition.
+ *
+ * @param {string} endpoint          - e.g. '/itr/pipeline/sessions/{id}/download?format=pdf'
+ * @param {string} token             - JWT access token
+ * @param {string} [defaultFilename] - Fallback filename if header is absent
+ * @returns {Promise<{ ok: boolean, status: number, data: object|null, blob: Blob|null, filename: string|null }>}
+ */
+export async function apiDownload(endpoint, token, defaultFilename = 'taxsathi-download') {
+  const url = `${API_BASE_URL}${endpoint}`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method:  'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+  } catch (networkError) {
+    throw new NetworkError(
+      'Unable to reach the server. Please check that the backend is running at ' +
+      API_BASE_URL + ' and that CORS is configured correctly.'
+    );
+  }
+
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (_) {
+      data = { message: response.statusText || 'Download failed' };
+    }
+    return {
+      ok:       false,
+      status:   response.status,
+      data,
+      blob:     null,
+      filename: null,
+    };
+  }
+
+  const blob        = await response.blob();
+  const disposition = response.headers.get('Content-Disposition');
+  const filename    = parseDownloadFilename(disposition, defaultFilename);
+
+  return {
+    ok:       true,
+    status:   response.status,
+    data:     null,
+    blob,
+    filename,
+  };
+}
 
 /**
  * Custom error class for network-level failures

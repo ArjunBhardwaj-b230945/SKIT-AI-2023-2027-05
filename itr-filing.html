@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="TaxSathi ITR-1 (Sahaj) Preparation — Provisional draft generation, CBDT validation, download, and application filing." />
+  <title>ITR-1 Preparation — TaxSathi</title>
+
+  <!-- Google Fonts: Inter (consistent with dashboard, chat, and tax computation) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared design system -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+
+  <style>
+    /* =====================================================
+       TaxSathi ITR-1 (Sahaj) Preparation — Page Styles
+       Sprint 4, Phase D
+       Uses existing CSS custom properties from base.css.
+       ===================================================== */
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--color-bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ══ Top Navigation Bar ══════════════════════════ */
+    .itr-nav {
+      background-color: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+      padding: var(--space-4) var(--space-8);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-modal);
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .nav-logo:hover { text-decoration: none; }
+
+    .nav-logo-icon {
+      width: 36px;
+      height: 36px;
+      background-color: var(--color-primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nav-logo-name {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .nav-logo-name span { color: var(--color-primary); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .nav-user-badge {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      background-color: var(--color-bg);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--color-border);
+      max-width: 200px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .nav-user-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #4ADE80;
+      flex-shrink: 0;
+    }
+
+    #itrUserEmail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    /* ══ Main Page Container ═════════════════════════ */
+    .itr-page {
+      flex: 1;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: var(--space-8) var(--space-8) var(--space-16);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      min-width: 0;
+    }
+
+    .itr-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .itr-topbar-links {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    /* ══ Hero / Notice Card ══════════════════════════ */
+    .itr-shell-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .itr-shell-header {
+      background: linear-gradient(130deg, var(--color-primary-dark) 0%, var(--color-primary) 60%, #2D9E60 100%);
+      padding: var(--space-6) var(--space-8);
+      color: var(--color-text-inverse);
+    }
+
+    .itr-shell-title {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      letter-spacing: -0.02em;
+      line-height: var(--line-height-tight);
+      margin-bottom: var(--space-2);
+    }
+
+    .itr-shell-subtitle {
+      font-size: var(--font-size-sm);
+      color: rgba(255, 255, 255, 0.9);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .itr-shell-body {
+      padding: var(--space-6) var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .notice-box {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      font-size: var(--font-size-sm);
+      line-height: var(--line-height-relaxed);
+      border: 1px solid transparent;
+    }
+
+    .notice-box--warning {
+      background-color: #FEF3C7;
+      border-color: #FDE68A;
+      color: #92400E;
+    }
+
+    .notice-box--info {
+      background-color: var(--color-primary-light);
+      border-color: #B7E1C9;
+      color: var(--color-primary-dark);
+    }
+
+    .notice-box--neutral {
+      background-color: var(--color-bg);
+      border-color: var(--color-border);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-xs);
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .notice-icon {
+      flex-shrink: 0;
+      font-size: 1.1rem;
+      line-height: 1.4;
+    }
+
+    /* ══ Form & Section Cards ════════════════════════ */
+    .itr-form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      min-width: 0;
+    }
+
+    .itr-section-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+      padding: var(--space-6) var(--space-8);
+      margin: 0;
+      min-width: 0;
+    }
+
+    .itr-section-card:disabled {
+      opacity: 0.72;
+    }
+
+    .itr-section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-4);
+      margin-bottom: var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .itr-section-title {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .itr-section-desc {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      margin-top: var(--space-1);
+      line-height: var(--line-height-normal);
+    }
+
+    .itr-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5) var(--space-6);
+    }
+
+    .itr-form-grid--three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .itr-span-full {
+      grid-column: 1 / -1;
+    }
+
+    .form-group {
+      min-width: 0;
+    }
+
+    .input-prefix-inr {
+      position: absolute;
+      left: var(--space-3);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-muted);
+      pointer-events: none;
+      z-index: var(--z-above);
+    }
+
+    .form-control.has-inr-prefix {
+      padding-left: var(--space-8);
+    }
+
+    select.form-control {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357606A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-3) center;
+      padding-right: var(--space-10);
+      cursor: pointer;
+    }
+
+    .checkbox-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      min-width: 0;
+    }
+
+    .checkbox-card:has(.form-check-input.is-invalid) {
+      border-color: var(--color-error);
+      background-color: #FFFAFA;
+    }
+
+    .form-check-input.is-invalid {
+      border-color: var(--color-error);
+    }
+
+    /* ══ Form Selection Pills (ITR-1 only) ═══════════ */
+    .itr-form-selector-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+
+    .itr-type-pill {
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      background-color: var(--color-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .itr-type-pill--active {
+      border-color: var(--color-primary);
+      background-color: var(--color-primary-light);
+    }
+
+    .itr-type-pill--disabled {
+      opacity: 0.6;
+    }
+
+    .itr-type-name {
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    .itr-type-pill--active .itr-type-name {
+      color: var(--color-primary-dark);
+    }
+
+    .itr-type-sub {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+    }
+
+    /* ══ Form 16 Multi-Employer Cards ════════════════ */
+    .form16-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .form16-item-card {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      background-color: var(--color-bg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      min-width: 0;
+    }
+
+    .form16-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .form16-item-title {
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    /* ══ Actions Bar ═════════════════════════════════ */
+    .itr-actions-bar {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      padding: var(--space-5) var(--space-8);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+
+    .itr-actions-note {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-normal);
+      flex: 1 1 240px;
+    }
+
+    .itr-actions-buttons {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    /* ══ Pipeline Results, Flags & Draft Display ═════ */
+    .itr-panel {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      padding: var(--space-6) var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      min-width: 0;
+    }
+
+    .itr-state-box {
+      padding: var(--space-5);
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-lg);
+      background-color: var(--color-bg);
+      text-align: center;
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-sm);
+      line-height: var(--line-height-relaxed);
+    }
+
+    .itr-state-box--loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-3);
+      border-style: solid;
+    }
+
+    .itr-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--color-border);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 3px var(--space-3);
+      border-radius: var(--radius-full);
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .status-pill--complete    { background-color: var(--color-success-bg); color: var(--color-success); }
+    .status-pill--interrupted { background-color: #FEF3C7; color: #92400E; }
+    .status-pill--incomplete,
+    .status-pill--error       { background-color: var(--color-error-bg); color: var(--color-error); }
+    .status-pill--neutral     { background-color: var(--color-bg); color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+
+    .flags-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .flag-item {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      font-size: var(--font-size-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .flag-item--error   { background-color: var(--color-error-bg); border-color: #FBBFBF; color: var(--color-error); }
+    .flag-item--warning { background-color: #FEF3C7; border-color: #FDE68A; color: #92400E; }
+    .flag-item--info    { background-color: #EFF6FF; border-color: #BFDBFE; color: #1E40AF; }
+
+    .flag-meta {
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .draft-parts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+      align-items: start;
+    }
+
+    .draft-part-card {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .draft-part-header {
+      padding: var(--space-3) var(--space-4);
+      background-color: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    .draft-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding: var(--space-2) var(--space-4);
+      border-bottom: 1px solid var(--color-border);
+      font-size: var(--font-size-sm);
+    }
+
+    .draft-row:last-child { border-bottom: none; }
+
+    .draft-row--highlight {
+      background-color: var(--color-primary-light);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .draft-row-label {
+      color: var(--color-text-secondary);
+      flex: 1 1 150px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .draft-row--highlight .draft-row-label {
+      color: var(--color-primary-dark);
+    }
+
+    .draft-row-value {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-semibold);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .draft-download-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+      padding: var(--space-4);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+    }
+
+    /* ══ Confirmation & Submit Section ═══════════════ */
+    .submit-box {
+      border: 1.5px solid #A8D5BE;
+      background-color: #F4FBF7;
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .receipt-card {
+      border: 1.5px solid #A5D6A7;
+      background-color: var(--color-success-bg);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      color: var(--color-text-primary);
+    }
+
+    .receipt-ack {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-success);
+      overflow-wrap: anywhere;
+    }
+
+    /* ══ History Tables (Sessions & Filings) ═════════ */
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-6);
+      align-items: start;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .history-item {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      background-color: var(--color-bg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .history-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .history-item-id {
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .history-item-meta {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-normal);
+      overflow-wrap: anywhere;
+    }
+
+    .history-item-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      margin-top: var(--space-1);
+    }
+
+    /* ══ Footer Compliance Strip ═════════════════════ */
+    .info-strip {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) var(--space-6);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-4);
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .info-strip-icon {
+      font-size: 1.4rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .info-strip-text {
+      flex: 1;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      line-height: var(--line-height-relaxed);
+      min-width: 0;
+    }
+
+    .info-strip-text strong {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .sr-only--focusable:focus,
+    .sr-only--focusable:focus-visible {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: var(--space-2) var(--space-5);
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+      background-color: var(--color-surface);
+      color: var(--color-primary);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-semibold);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      z-index: var(--z-tooltip);
+      display: inline-block;
+    }
+
+    @media (max-width: 900px) {
+      .draft-parts-grid,
+      .history-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .itr-form-selector-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .itr-form-grid,
+      .itr-form-grid--three {
+        grid-template-columns: 1fr;
+      }
+
+      .itr-section-card,
+      .itr-panel {
+        padding: var(--space-5);
+      }
+
+      .itr-actions-bar {
+        padding: var(--space-4) var(--space-5);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .itr-nav { padding: var(--space-3) var(--space-4); }
+      .nav-user-badge { display: none; }
+      .itr-page { padding: var(--space-4) var(--space-4) var(--space-10); }
+      .itr-shell-header { padding: var(--space-5) var(--space-4); }
+      .itr-shell-body { padding: var(--space-4); }
+      .itr-section-card,
+      .itr-panel { padding: var(--space-4); }
+      .itr-actions-bar {
+        padding: var(--space-4);
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .itr-actions-buttons {
+        width: 100%;
+      }
+      .itr-actions-buttons .btn {
+        flex: 1;
+        justify-content: center;
+      }
+      .info-strip { padding: var(--space-3) var(--space-4); }
+    }
+
+    @media (max-width: 480px) {
+      .itr-shell-title { font-size: var(--font-size-xl); }
+      .itr-form-selector-grid { grid-template-columns: 1fr; }
+      .draft-row-value { text-align: left; }
+    }
+
+    @media (max-width: 360px) {
+      .itr-nav { padding: var(--space-2) var(--space-3); }
+      .itr-page { padding: var(--space-3) var(--space-3) var(--space-8); }
+      .itr-section-card,
+      .itr-panel,
+      .itr-actions-bar { padding: var(--space-3); }
+    }
+  </style>
+</head>
+
+<body>
+
+  <a href="#itrMain" class="sr-only sr-only--focusable">Skip to main content</a>
+
+  <!-- ══ Top Navigation ══════════════════════════════ -->
+  <nav class="itr-nav" role="navigation" aria-label="Main navigation">
+    <a href="dashboard.html" class="nav-logo" aria-label="TaxSathi dashboard home">
+      <div class="nav-logo-icon" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+             viewBox="0 0 24 24" fill="none"
+             stroke="white" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <line x1="6" y1="3" x2="18" y2="3"/>
+          <line x1="6" y1="8" x2="18" y2="8"/>
+          <line x1="6" y1="21" x2="18" y2="21"/>
+          <path d="M6 3h6a6 6 0 0 1 0 12H6l12 9"/>
+        </svg>
+      </div>
+      <span class="nav-logo-name">Tax<span>Sathi</span></span>
+    </a>
+
+    <div class="nav-actions">
+      <div class="nav-user-badge" id="itrUserBadge" aria-live="polite" title="Signed-in account">
+        <span class="nav-user-dot" aria-hidden="true"></span>
+        <span id="itrUserEmail">Authenticated</span>
+      </div>
+      <button
+        id="itrSignOutBtn"
+        class="btn btn-outline btn-sm"
+        type="button"
+        aria-label="Sign out of TaxSathi"
+      >
+        Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- ══ Main Content ════════════════════════════════ -->
+  <main class="itr-page" role="main" id="itrMain">
+
+    <div class="itr-topbar">
+      <div class="itr-topbar-links">
+        <a href="dashboard.html" class="btn btn-outline btn-sm" aria-label="Back to Dashboard">
+          ← Back to Dashboard
+        </a>
+        <a href="tax-computation.html" class="btn btn-ghost btn-sm" aria-label="Open Tax Computation">
+          Open Tax Computation
+        </a>
+      </div>
+    </div>
+
+    <div
+      id="itrSessionNotice"
+      class="alert alert-error"
+      role="alert"
+      aria-live="assertive"
+    ></div>
+
+    <!-- ══ Header & Notices ══════════════════════════ -->
+    <section class="itr-shell-card" aria-labelledby="itrPageTitle">
+      <header class="itr-shell-header">
+        <h1 class="itr-shell-title" id="itrPageTitle">ITR-1 (Sahaj) Preparation &amp; Draft Generation</h1>
+        <p class="itr-shell-subtitle">
+          Provisional TaxSathi ITR-1 draft pipeline: cross-validate Form 16 vs Form 26AS, run CBDT compliance checks, generate/download your draft, and optionally record an application filing.
+        </p>
+      </header>
+
+      <div class="itr-shell-body">
+        <div class="notice-box notice-box--warning" role="note" aria-label="Provisional tax rules and accuracy warning">
+          <span class="notice-icon" aria-hidden="true">⚠️</span>
+          <div>
+            <strong>Provisional Accuracy Notice:</strong> Intended target year is <strong>AY 2026–27 (FY 2025–26)</strong>, while the current backend ITR pipeline calculates tax using <strong>AY 2025–26 (Budget 2024)</strong> rules and omits housing loan interest and age-slab differentiation inside the pipeline. All tax values shown are backend-generated provisional figures and are not verified statutory calculations.
+          </div>
+        </div>
+
+        <div class="notice-box notice-box--info" role="note" aria-label="Application filing scope notice">
+          <span class="notice-icon" aria-hidden="true">ℹ️</span>
+          <div>
+            <strong>Application Workflow Notice:</strong> This page prepares a provisional <strong>ITR-1 (Sahaj)</strong> draft and saves an application record inside TaxSathi. It does <strong>not</strong> connect to or file directly with the official Income Tax Department e-filing portal. No PAN, Aadhaar, bank, or financial data is stored in browser storage.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ Form Validation Banner ════════════════════ -->
+    <div
+      id="itrFormValidationAlert"
+      class="alert alert-error"
+      role="alert"
+      aria-live="assertive"
+    ></div>
+
+    <!-- ══ ITR-1 Preparation Form ════════════════════ -->
+    <form id="itrFilingForm" class="itr-form" novalidate aria-label="ITR-1 preparation form">
+
+      <!-- ── 1. Form Eligibility & Year Selection ───── -->
+      <fieldset class="itr-section-card">
+        <legend class="sr-only">ITR Form Eligibility and Tax Year</legend>
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title">1. ITR Form Scope &amp; Assessment Year</h2>
+            <p class="itr-section-desc">Only ITR-1 (Sahaj) is enabled in this provisional release; ITR-2, ITR-3, and ITR-4 are excluded.</p>
+          </div>
+          <span class="badge badge-primary">ITR-1 (Sahaj) Only</span>
+        </div>
+
+        <div class="itr-form-selector-grid" role="group" aria-label="ITR Form Availability">
+          <div class="itr-type-pill itr-type-pill--active" aria-current="true">
+            <span class="itr-type-name">ITR-1 (Sahaj) — Active</span>
+            <span class="itr-type-sub">Resident individuals, salary/pension, 1 house property, other sources ≤ ₹50L</span>
+          </div>
+          <div class="itr-type-pill itr-type-pill--disabled" aria-disabled="true">
+            <span class="itr-type-name">ITR-2 — Excluded</span>
+            <span class="itr-type-sub">Capital gains / &gt;1 house property not supported</span>
+          </div>
+          <div class="itr-type-pill itr-type-pill--disabled" aria-disabled="true">
+            <span class="itr-type-name">ITR-3 — Excluded</span>
+            <span class="itr-type-sub">Business / profession income not supported</span>
+          </div>
+          <div class="itr-type-pill itr-type-pill--disabled" aria-disabled="true">
+            <span class="itr-type-name">ITR-4 — Excluded</span>
+            <span class="itr-type-sub">Presumptive taxation not supported</span>
+          </div>
+        </div>
+
+        <div class="itr-form-grid itr-form-grid--three">
+          <div class="form-group">
+            <label class="form-label" for="itrAssessmentYear">
+              Assessment Year <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="itrAssessmentYear"
+              name="assessment_year"
+              class="form-control"
+              required
+              aria-describedby="itrAssessmentYearHint itrAssessmentYearError"
+            ></select>
+            <p class="field-hint" id="itrAssessmentYearHint">Paired with Financial Year.</p>
+            <p class="field-error" id="itrAssessmentYearError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrFinancialYear">
+              Financial Year <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="itrFinancialYear"
+              name="financial_year"
+              class="form-control"
+              required
+              aria-describedby="itrFinancialYearHint itrFinancialYearError"
+            ></select>
+            <p class="field-hint" id="itrFinancialYearHint">AY 2026–27 is provisional (backend engine applies AY 2025–26 slabs).</p>
+            <p class="field-error" id="itrFinancialYearError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrRegime">
+              Tax Regime Opted <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="itrRegime"
+              name="regime"
+              class="form-control"
+              required
+              aria-describedby="itrRegimeHint itrRegimeError"
+            >
+              <option value="new">New Tax Regime (Section 115BAC)</option>
+              <option value="old">Old Tax Regime</option>
+            </select>
+            <p class="field-hint" id="itrRegimeHint">Chapter VI-A deductions apply under Old Regime only.</p>
+            <p class="field-error" id="itrRegimeError" role="alert"></p>
+          </div>
+
+          <div class="form-group itr-span-full">
+            <div class="checkbox-card">
+              <label class="form-check" for="itrEligibilityConfirm">
+                <input
+                  type="checkbox"
+                  id="itrEligibilityConfirm"
+                  class="form-check-input"
+                  required
+                  aria-describedby="itrEligibilityHint itrEligibilityError"
+                />
+                <span class="form-check-label">
+                  <strong>Confirm ITR-1 (Sahaj) Eligibility:</strong> I am a Resident Individual with total income up to ₹50,00,000 from salary/pension, at most one house property, and other sources (no capital gains, business/profession income, or foreign assets).
+                </span>
+              </label>
+              <p class="field-hint" id="itrEligibilityHint">Required before generating an ITR-1 draft.</p>
+              <p class="field-error" id="itrEligibilityError" role="alert"></p>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 2. Taxpayer Personal & Bank Details ────── -->
+      <fieldset class="itr-section-card">
+        <legend class="sr-only">Taxpayer Personal and Bank Details</legend>
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title">2. Taxpayer &amp; Bank Details</h2>
+            <p class="itr-section-desc">Required by the backend for ITR-1 Part A and Part D refund bank validation. Not stored in browser storage.</p>
+          </div>
+          <span class="badge badge-accent">Session Memory Only</span>
+        </div>
+
+        <div class="itr-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="itrFullName">
+              Full Name (as per PAN) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="itrFullName"
+              name="full_name"
+              class="form-control"
+              minlength="2"
+              maxlength="100"
+              required
+              autocomplete="off"
+              placeholder="Enter full name"
+              aria-describedby="itrFullNameHint itrFullNameError"
+            />
+            <p class="field-hint" id="itrFullNameHint">Minimum 2 characters.</p>
+            <p class="field-error" id="itrFullNameError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrUserPan">
+              PAN Number <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="itrUserPan"
+              name="pan"
+              class="form-control"
+              maxlength="10"
+              required
+              autocomplete="off"
+              placeholder="e.g. 10-character PAN (ABCDE1234F format)"
+              aria-describedby="itrUserPanHint itrUserPanError"
+            />
+            <p class="field-hint" id="itrUserPanHint">Format: 5 uppercase letters, 4 digits, 1 uppercase letter.</p>
+            <p class="field-error" id="itrUserPanError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrDateOfBirth">
+              Date of Birth <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="date"
+              id="itrDateOfBirth"
+              name="date_of_birth"
+              class="form-control"
+              required
+              aria-describedby="itrDateOfBirthHint itrDateOfBirthError"
+            />
+            <p class="field-hint" id="itrDateOfBirthHint">Required by pipeline schema (YYYY-MM-DD).</p>
+            <p class="field-error" id="itrDateOfBirthError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrAadhaar">Aadhaar Number or Last 4 Digits (Optional)</label>
+            <input
+              type="text"
+              id="itrAadhaar"
+              name="aadhaar_number"
+              class="form-control"
+              maxlength="12"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="4 or 12 digits (optional)"
+              aria-describedby="itrAadhaarHint itrAadhaarError"
+            />
+            <p class="field-hint" id="itrAadhaarHint">Leave blank or enter exact 4 or 12 digits for CBDT validation.</p>
+            <p class="field-error" id="itrAadhaarError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrContactEmail">Email Address (Optional)</label>
+            <input
+              type="email"
+              id="itrContactEmail"
+              name="email"
+              class="form-control"
+              autocomplete="off"
+              placeholder="Optional contact email"
+              aria-describedby="itrContactEmailError"
+            />
+            <p class="field-error" id="itrContactEmailError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrMobile">Mobile Number (Optional)</label>
+            <input
+              type="tel"
+              id="itrMobile"
+              name="mobile"
+              class="form-control"
+              maxlength="10"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="10-digit mobile number (optional)"
+              aria-describedby="itrMobileError"
+            />
+            <p class="field-error" id="itrMobileError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrBankAccount">
+              Bank Account Number <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="itrBankAccount"
+              name="bank_account_number"
+              class="form-control"
+              minlength="6"
+              maxlength="30"
+              inputmode="numeric"
+              required
+              autocomplete="off"
+              placeholder="6 to 30 digits"
+              aria-describedby="itrBankAccountHint itrBankAccountError"
+            />
+            <p class="field-hint" id="itrBankAccountHint">Used for CBDT Part D refund bank verification (6–30 digits).</p>
+            <p class="field-error" id="itrBankAccountError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrBankIfsc">
+              Bank IFSC Code <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="itrBankIfsc"
+              name="bank_ifsc"
+              class="form-control"
+              maxlength="11"
+              required
+              autocomplete="off"
+              placeholder="11-character IFSC"
+              aria-describedby="itrBankIfscHint itrBankIfscError"
+            />
+            <p class="field-hint" id="itrBankIfscHint">11 characters: 4 letters, 0, then 6 alphanumeric characters.</p>
+            <p class="field-error" id="itrBankIfscError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrOtherIncome">
+              Other Income (₹ / year) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="itrOtherIncome"
+                name="other_income"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                required
+                placeholder="Enter amount (0 if none)"
+                aria-describedby="itrOtherIncomeHint itrOtherIncomeError"
+              />
+            </div>
+            <p class="field-hint" id="itrOtherIncomeHint">Savings/FD interest, dividends, or other eligible income. Enter 0 if none.</p>
+            <p class="field-error" id="itrOtherIncomeError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="itrHousingLoanInterest">
+              Housing Loan Interest (₹ / year) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="itrHousingLoanInterest"
+                name="housing_loan_interest"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                required
+                placeholder="Enter amount (0 if none)"
+                aria-describedby="itrHousingLoanInterestHint itrHousingLoanInterestError"
+              />
+            </div>
+            <p class="field-hint" id="itrHousingLoanInterestHint">
+              Accepted by pipeline schema; note that current backend pipeline calculation omits house property deduction (enter 0 if none).
+            </p>
+            <p class="field-error" id="itrHousingLoanInterestError" role="alert"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── 3. Form 16 Entries (1 or more employers) ─ -->
+      <fieldset class="itr-section-card">
+        <legend class="sr-only">Form 16 Employer Entries</legend>
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title">3. Form 16 Salary &amp; Deduction Details</h2>
+            <p class="itr-section-desc">
+              Enter structured Form 16 figures manually (PDF OCR upload is not available on the backend). Enter explicit 0 where an amount does not apply.
+            </p>
+          </div>
+          <button type="button" id="addForm16Btn" class="btn btn-outline btn-sm">
+            + Add Employer Form 16
+          </button>
+        </div>
+
+        <div id="form16Container" class="form16-list" aria-live="polite"></div>
+      </fieldset>
+
+      <!-- ── 4. Form 26AS Summary ───────────────────── -->
+      <fieldset class="itr-section-card">
+        <legend class="sr-only">Form 26AS Tax Credit Summary</legend>
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title">4. Form 26AS Tax Credit Summary</h2>
+            <p class="itr-section-desc">
+              Cross-validated against Form 16 Employee PAN and Taxpayer PAN by the backend pipeline. Enter explicit 0 where none applies.
+            </p>
+          </div>
+          <span class="badge badge-primary">Cross-Validation</span>
+        </div>
+
+        <div class="itr-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f26asPan">
+              PAN in Form 26AS <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              type="text"
+              id="f26asPan"
+              name="f26as_pan"
+              class="form-control"
+              maxlength="10"
+              required
+              autocomplete="off"
+              placeholder="10-character PAN"
+              aria-describedby="f26asPanHint f26asPanError"
+            />
+            <p class="field-hint" id="f26asPanHint">Must match Profile PAN and Form 16 Employee PAN.</p>
+            <p class="field-error" id="f26asPanError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="f26asTdsDeposited">
+              Total TDS Deposited (₹ / year) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="f26asTdsDeposited"
+                name="total_tds_deposited"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                required
+                placeholder="Enter amount (0 if none)"
+                aria-describedby="f26asTdsDepositedHint f26asTdsDepositedError"
+              />
+            </div>
+            <p class="field-hint" id="f26asTdsDepositedHint">Total TDS credit appearing in Form 26AS Part A. Enter 0 if none.</p>
+            <p class="field-error" id="f26asTdsDepositedError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="f26asAdvanceTax">
+              Advance Tax Paid (₹ / year) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="f26asAdvanceTax"
+                name="advance_tax_paid"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                required
+                placeholder="Enter amount (0 if none)"
+                aria-describedby="f26asAdvanceTaxError"
+              />
+            </div>
+            <p class="field-error" id="f26asAdvanceTaxError" role="alert"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="f26asSelfAssessment">
+              Self-Assessment Tax Paid (₹ / year) <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-prefix-inr" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="f26asSelfAssessment"
+                name="self_assessment_tax_paid"
+                class="form-control has-inr-prefix"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                required
+                placeholder="Enter amount (0 if none)"
+                aria-describedby="f26asSelfAssessmentError"
+              />
+            </div>
+            <p class="field-error" id="f26asSelfAssessmentError" role="alert"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- ── Form Actions ───────────────────────────── -->
+      <div class="itr-actions-bar">
+        <p class="itr-actions-note">
+          Generate a provisional ITR-1 draft first. If the pipeline interrupts for a PAN mismatch or CBDT blocking issue, correct the fields and click <strong>Resume Pipeline</strong>.
+        </p>
+        <div class="itr-actions-buttons">
+          <button type="reset" id="resetItrFormBtn" class="btn btn-outline">
+            Reset Form
+          </button>
+          <button type="button" id="resumePipelineBtn" class="btn btn-outline" hidden>
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-text">Resume Pipeline</span>
+          </button>
+          <button type="submit" id="generateDraftBtn" class="btn btn-primary">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-text">Generate ITR-1 Draft</span>
+          </button>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- ══ Pipeline Output, Validation & Draft Display ══ -->
+    <section
+      id="itrPipelinePanel"
+      class="itr-panel"
+      aria-labelledby="itrPipelineHeading"
+      aria-live="polite"
+      aria-busy="false"
+    >
+      <div class="itr-section-header">
+        <div>
+          <h2 class="itr-section-title" id="itrPipelineHeading">ITR-1 Validation &amp; Draft Output</h2>
+          <p class="itr-section-desc" id="itrPipelineMeta">Provisional draft generation output from /itr/pipeline/generate</p>
+        </div>
+        <span id="itrPipelineStatusPill" class="status-pill status-pill--neutral">Not Generated</span>
+      </div>
+
+      <p class="sr-only" id="itrStatusAnnouncement" role="status" aria-live="polite"></p>
+
+      <div id="itrInitialState" class="itr-state-box">
+        Complete the ITR-1 details above and select <strong>Generate ITR-1 Draft</strong> to run cross-validation, backend tax computation, and CBDT compliance checks.
+      </div>
+
+      <div id="itrLoadingState" class="itr-state-box itr-state-box--loading" hidden>
+        <span class="itr-spinner" aria-hidden="true"></span>
+        <span id="itrLoadingText">Running ITR-1 generation pipeline…</span>
+      </div>
+
+      <div
+        id="itrApiErrorAlert"
+        class="alert alert-error"
+        role="alert"
+        aria-live="assertive"
+      ></div>
+
+      <div id="itrInterruptNotice" class="notice-box notice-box--warning" role="alert" hidden>
+        <span class="notice-icon" aria-hidden="true">⚠️</span>
+        <div>
+          <strong id="itrInterruptTitle">Pipeline Action Required:</strong>
+          <p id="itrInterruptMessage"></p>
+        </div>
+      </div>
+
+      <div id="itrFlagsSection" hidden>
+        <h3 class="itr-section-title" style="font-size: var(--font-size-base); margin-bottom: var(--space-3);">
+          Validation Flags &amp; Compliance Review
+        </h3>
+        <ul id="itrFlagsList" class="flags-list"></ul>
+      </div>
+
+      <div id="itrDraftContent" hidden>
+        <div class="draft-download-bar" style="margin-bottom: var(--space-5);">
+          <div style="min-width: 0;">
+            <strong style="font-size: var(--font-size-sm); color: var(--color-text-primary);">
+              Provisional ITR-1 (Sahaj) Draft Ready
+            </strong>
+            <p class="itr-section-desc" id="itrDraftThreadInfo" style="margin-top: 2px;">Thread ID: —</p>
+          </div>
+          <div class="itr-actions-buttons">
+            <button type="button" id="runCbdtCheckBtn" class="btn btn-outline btn-sm">
+              Re-Check CBDT Rules
+            </button>
+            <button type="button" id="downloadDraftPdfBtn" class="btn btn-outline btn-sm">
+              Download Draft PDF
+            </button>
+            <button type="button" id="downloadDraftJsonBtn" class="btn btn-outline btn-sm">
+              Download Draft JSON
+            </button>
+          </div>
+        </div>
+
+        <div id="itrDraftPartsGrid" class="draft-parts-grid"></div>
+
+        <!-- ── Explicit Confirmation & Application Submit ── -->
+        <div id="itrSubmitBox" class="submit-box" style="margin-top: var(--space-5);" hidden>
+          <div>
+            <h3 class="itr-section-title" style="font-size: var(--font-size-base);">
+              Save Application ITR Filing Record
+            </h3>
+            <p class="itr-section-desc">
+              Submitting sends the backend-generated ITR-1 summary to <code>POST /itr/submit</code> to store an application filing record and generate a TaxSathi acknowledgement number. This does <strong>not</strong> file with the official Income Tax Department portal.
+            </p>
+          </div>
+
+          <div class="itr-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="itrVerificationMode">
+                Verification Mode <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <select id="itrVerificationMode" class="form-control">
+                <option value="aadhaar_otp">Aadhaar OTP</option>
+                <option value="net_banking">Net Banking</option>
+                <option value="bank_account">Bank Account</option>
+                <option value="demat">Demat Account</option>
+                <option value="offline">Offline (ITR-V)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="checkbox-card" style="background-color: var(--color-surface);">
+            <label class="form-check" for="itrSubmitConfirmCheckbox">
+              <input
+                type="checkbox"
+                id="itrSubmitConfirmCheckbox"
+                class="form-check-input"
+                aria-describedby="itrSubmitConfirmError"
+              />
+              <span class="form-check-label">
+                <strong>Explicit Confirmation:</strong> I have reviewed the provisional ITR-1 draft details above and understand that submitting creates a persistent <strong>TaxSathi application filing record</strong>, not an official government e-filing.
+              </span>
+            </label>
+            <p class="field-error" id="itrSubmitConfirmError" role="alert"></p>
+          </div>
+
+          <div
+            id="itrSubmitErrorAlert"
+            class="alert alert-error"
+            role="alert"
+            aria-live="assertive"
+          ></div>
+
+          <div class="itr-actions-buttons">
+            <button type="button" id="submitItrBtn" class="btn btn-primary" disabled aria-disabled="true">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-text">Confirm &amp; Submit Application Filing</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="itrSubmissionReceiptCard" class="receipt-card" hidden>
+        <div class="itr-section-header" style="border-bottom-color: #A5D6A7; margin-bottom: var(--space-2); padding-bottom: var(--space-3);">
+          <div>
+            <span class="status-pill status-pill--complete">Application Filing Recorded</span>
+            <p class="receipt-ack" id="receiptAckNumber" style="margin-top: var(--space-2);">ACK: —</p>
+          </div>
+          <div class="itr-actions-buttons">
+            <button type="button" id="downloadReceiptPdfBtn" class="btn btn-primary btn-sm">
+              Download Receipt PDF
+            </button>
+            <button type="button" id="downloadReceiptJsonBtn" class="btn btn-outline btn-sm">
+              Download Receipt JSON
+            </button>
+          </div>
+        </div>
+        <p class="itr-section-desc" id="receiptDetailsText" style="color: var(--color-text-primary);"></p>
+        <p class="itr-section-desc">
+          Notice: This acknowledgement confirms storage in TaxSathi's application database only and is not an official Income Tax Department e-filing receipt.
+        </p>
+      </div>
+    </section>
+
+    <!-- ══ Saved Pipeline Sessions & Submitted Filings History ══ -->
+    <div class="history-grid">
+      <section class="itr-panel" aria-labelledby="sessionsHistoryHeading" id="sessionsHistoryPanel">
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title" id="sessionsHistoryHeading">Pipeline Sessions</h2>
+            <p class="itr-section-desc">Recent ITR-1 draft sessions (GET /itr/pipeline/sessions)</p>
+          </div>
+          <button type="button" id="refreshSessionsBtn" class="btn btn-outline btn-sm">Refresh</button>
+        </div>
+        <div id="sessionsHistoryState" class="itr-state-box">Loading pipeline sessions…</div>
+        <div id="sessionsHistoryList" class="history-list" hidden></div>
+      </section>
+
+      <section class="itr-panel" aria-labelledby="filingsHistoryHeading" id="filingsHistoryPanel">
+        <div class="itr-section-header">
+          <div>
+            <h2 class="itr-section-title" id="filingsHistoryHeading">Application ITR Filings</h2>
+            <p class="itr-section-desc">Stored application records (GET /itr/filings)</p>
+          </div>
+          <button type="button" id="refreshFilingsBtn" class="btn btn-outline btn-sm">Refresh</button>
+        </div>
+        <div id="filingsHistoryState" class="itr-state-box">Loading application filings…</div>
+        <div id="filingsHistoryList" class="history-list" hidden></div>
+      </section>
+    </div>
+
+    <!-- ══ Footer Compliance Strip ═════════════════════ -->
+    <div class="info-strip" role="note" aria-label="ITR preparation compliance and scope notice">
+      <span class="info-strip-icon" aria-hidden="true">🏛️</span>
+      <div class="info-strip-text">
+        <strong>Provisional ITR-1 Preparation Only</strong> &nbsp;—&nbsp;
+        Draft generation and application filing records are scoped to ITR-1 (Sahaj) using backend validation rules.
+        Official Income Tax Department portal submission is not integrated; verify all tax figures before external filing.
+      </div>
+    </div>
+
+  </main>
+
+  <script type="module" src="js/itr-filing.js"></script>
+
+</body>
+</html>
