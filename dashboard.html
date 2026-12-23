@@ -420,6 +420,19 @@
     .feature-card-icon-wrap.amber { background-color: #FEF3C7; }
     .feature-card-icon-wrap.blue  { background-color: #EFF6FF; }
 
+    .provisional-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: var(--font-size-xs);
+      background-color: var(--color-primary-light);
+      color: var(--color-primary-dark);
+      padding: 3px var(--space-2);
+      border-radius: var(--radius-full);
+      font-weight: var(--font-weight-semibold);
+      white-space: nowrap;
+      border: 1px solid #A8D5BE;
+    }
+
     .coming-soon-badge {
       display: inline-flex;
       align-items: center;
@@ -1335,13 +1348,10 @@
               tax guidance, and track your tax summary — all in one place.
             </p>
             <div class="welcome-actions">
-              <button
+              <a
+                href="itr-filing.html"
                 class="btn btn-white btn-sm"
-                type="button"
-                disabled
-                aria-disabled="true"
-                title="ITR Filing coming soon"
-                aria-describedby="itrComing"
+                aria-label="Open provisional ITR-1 draft preparation"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15"
                      viewBox="0 0 24 24" fill="none"
@@ -1351,8 +1361,8 @@
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                   <polyline points="14 2 14 8 20 8"/>
                 </svg>
-                File ITR
-              </button>
+                File ITR-1 (Draft)
+              </a>
               <a
                 href="chat.html"
                 class="btn btn-ghost-white btn-sm"
@@ -1368,7 +1378,7 @@
                 Ask AI Assistant
               </a>
             </div>
-            <p id="itrComing" class="cta-hint sr-only">ITR Filing is not yet available — coming in a future milestone.</p>
+            <p id="itrComing" class="cta-hint sr-only">Provisional ITR-1 draft preparation is available — ITR-2, ITR-3, ITR-4 and official e-filing remain excluded.</p>
             <p id="aiComing"  class="cta-hint sr-only">AI Tax Assistant is now available — visit the AI Assistant page.</p>
           </div>
 
@@ -1489,11 +1499,11 @@
           <div class="feature-detail-header-left">
             <div class="feature-detail-icon green" aria-hidden="true">📄</div>
             <div>
-              <div class="feature-detail-header-title" id="itrDetailTitle">ITR Filing</div>
-              <div class="feature-detail-header-desc">Step-by-step AI-guided Income Tax Return filing</div>
+              <div class="feature-detail-header-title" id="itrDetailTitle">ITR-1 Preparation (Provisional)</div>
+              <div class="feature-detail-header-desc">Provisional ITR-1 (Sahaj) draft preparation, validation, and application filing</div>
             </div>
           </div>
-          <span class="coming-soon-badge">Coming Soon</span>
+          <span class="provisional-badge">Provisional · ITR-1 Only</span>
         </div>
 
         <div class="feature-detail-body">
@@ -1504,23 +1514,23 @@
           <div class="feature-steps" aria-label="ITR filing steps">
             <div class="feature-step">
               <span class="feature-step-number green" aria-hidden="true">1</span>
-              <div class="feature-step-title">Import Documents</div>
-              <div class="feature-step-desc">Upload Form 16, AIS, 26AS or enter income details manually.</div>
+              <div class="feature-step-title">Enter Details</div>
+              <div class="feature-step-desc">Provide taxpayer, bank, Form 16, and Form 26AS details manually.</div>
             </div>
             <div class="feature-step">
               <span class="feature-step-number green" aria-hidden="true">2</span>
-              <div class="feature-step-title">AI Review</div>
-              <div class="feature-step-desc">AI validates your data, finds deductions and suggests the right ITR form.</div>
+              <div class="feature-step-title">Pipeline &amp; CBDT Check</div>
+              <div class="feature-step-desc">Cross-validate PAN/TDS and run CBDT Category A checks to build an ITR-1 draft.</div>
             </div>
             <div class="feature-step">
               <span class="feature-step-number green" aria-hidden="true">3</span>
-              <div class="feature-step-title">Review &amp; Confirm</div>
-              <div class="feature-step-desc">Review your pre-filled return line by line before submission.</div>
+              <div class="feature-step-title">Review &amp; Download</div>
+              <div class="feature-step-desc">Inspect Part A–D totals and export the provisional ITR-1 draft as PDF or JSON.</div>
             </div>
             <div class="feature-step">
               <span class="feature-step-number green" aria-hidden="true">4</span>
-              <div class="feature-step-title">e-File</div>
-              <div class="feature-step-desc">Submit directly to the Income Tax Department's e-filing portal.</div>
+              <div class="feature-step-title">App Record</div>
+              <div class="feature-step-desc">Confirm to store an application filing record in TaxSathi (not official ITD filing).</div>
             </div>
           </div>
 
@@ -1528,22 +1538,23 @@
           <div class="feature-info-note" role="note">
             <span class="feature-info-note-icon" aria-hidden="true">ℹ️</span>
             <p class="feature-info-note-text">
-              Supports ITR-1 (Sahaj) for salaried individuals and ITR-2 for capital gains &amp; multiple
-              income sources. Additional ITR forms will be added in later releases.
-              No actual filing is possible until this feature is enabled.
+              Supports provisional <strong>ITR-1 (Sahaj)</strong> draft preparation only. ITR-2, ITR-3, and ITR-4 remain excluded.
+              Target year is AY 2026–27 (backend engine currently uses AY 2025–26 slabs). Application submissions do not file directly with the Income Tax Department portal.
             </p>
           </div>
         </div>
 
         <div class="feature-detail-footer">
           <span class="feature-detail-footer-note">
-            ITR Filing will be available in an upcoming development milestone.
+            ITR-1 draft preparation is enabled for provisional testing. Official government e-filing is not integrated.
           </span>
-          <button
-            class="btn btn-primary btn-sm btn-card-cta btn-card-cta--inline" type="button" disabled aria-disabled="true" title="Not yet available"
+          <a
+            href="itr-filing.html"
+            class="btn btn-primary btn-sm btn-card-cta btn-card-cta--inline"
+            aria-label="Start ITR-1 Preparation"
           >
-            Start Filing
-          </button>
+            Start ITR-1 Filing
+          </a>
         </div>
       </div>
 
@@ -1704,39 +1715,36 @@
         <article class="feature-card card-green" role="listitem" aria-labelledby="itrCardTitle">
           <div class="feature-card-header">
             <div class="feature-card-icon-wrap green" aria-hidden="true">📄</div>
-            <span class="coming-soon-badge">Coming Soon</span>
+            <span class="provisional-badge">Provisional · ITR-1</span>
           </div>
           <div class="feature-card-body">
-            <h3 class="feature-card-title" id="itrCardTitle">ITR Filing</h3>
+            <h3 class="feature-card-title" id="itrCardTitle">ITR-1 Preparation</h3>
             <p class="feature-card-desc">
-              File your Income Tax Return accurately and on time with
-              step-by-step AI guidance.
+              Prepare provisional ITR-1 (Sahaj) drafts with Form 16 / 26AS checks and PDF/JSON export.
             </p>
-            <ul class="feature-bullets" aria-label="ITR Filing features">
+            <ul class="feature-bullets" aria-label="ITR-1 Preparation features">
               <li>
                 <span class="feature-bullet-dot" aria-hidden="true"></span>
-                Support for ITR-1, ITR-2 &amp; more
+                ITR-1 (Sahaj) scope only (ITR-2/3/4 excluded)
               </li>
               <li>
                 <span class="feature-bullet-dot" aria-hidden="true"></span>
-                Auto-import from Form 16 &amp; AIS
+                CBDT validation &amp; Part A–D draft download
               </li>
               <li>
                 <span class="feature-bullet-dot" aria-hidden="true"></span>
-                One-click e-filing to IT Department
+                TaxSathi app record (not official ITD e-filing)
               </li>
             </ul>
           </div>
           <div class="feature-card-footer">
-            <button
+            <a
+              href="itr-filing.html"
               class="btn btn-primary btn-card-cta"
-              type="button"
-              disabled
-              aria-disabled="true"
-              title="Available in upcoming milestone"
+              aria-label="Open ITR-1 Preparation"
             >
-              Start ITR Filing
-            </button>
+              Open ITR-1 Preparation
+            </a>
           </div>
         </article>
 
@@ -1828,14 +1836,15 @@
       </div>
     </section>
 
-    <!-- ══ 4. GOVERNMENT COMPLIANCE STRIP ══════════ -->
-    <div class="info-strip" role="note" aria-label="Security and compliance information">
+    <!-- ══ 4. APPLICATION SCOPE & COMPLIANCE STRIP ══ -->
+    <div class="info-strip" role="note" aria-label="Application scope and compliance information">
       <span class="info-strip-icon" aria-hidden="true">🏛️</span>
       <div class="info-strip-text">
-        <strong>Secure &amp; Government Compliant</strong> &nbsp;—&nbsp;
-        TaxSathi is aligned with Income Tax Department of India guidelines.
-        All data is encrypted in transit. Your ITR is filed directly on the
-        official e-filing portal. No data is stored or shared with third parties.
+        <strong>Provisional Application Filing Scope</strong> &nbsp;—&nbsp;
+        TaxSathi prepares provisional ITR-1 (Sahaj) drafts and stores
+        application filing records within TaxSathi for demonstration and tracking.
+        It does <strong>not</strong> connect to or file directly on the official
+        Income Tax Department e-filing portal.
       </div>
     </div>
 
@@ -2066,6 +2075,11 @@
           filingsEl.textContent = filingsCount !== null
             ? `${filingsCount} Submitted`
             : '—';
+          if (typeof data.latest_acknowledgement_number === 'string' && data.latest_acknowledgement_number.trim()) {
+            filingsEl.title = `Latest App Acknowledgement: ${data.latest_acknowledgement_number.trim()}`;
+          } else {
+            filingsEl.removeAttribute('title');
+          }
         }
 
         if (draftsEl) {
