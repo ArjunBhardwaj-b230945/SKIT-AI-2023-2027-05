@@ -23,29 +23,42 @@ DEFAULT_ISOLATED_TEST_DB_PATH = _BACKEND_DIR / "test_runtime.db"
 DEFAULT_ISOLATED_TEST_DB_URL = f"sqlite:///{DEFAULT_ISOLATED_TEST_DB_PATH.as_posix()}"
 
 
-def _ensure_isolated_env() -> str:
-    """Force isolated SQLite test DB if DATABASE_URL is unset or points to Supabase."""
-    db_url = os.getenv("TEST_RUNTIME_DATABASE_URL") or DEFAULT_ISOLATED_TEST_DB_URL
-    if "supabase" in db_url.lower():
-        raise RuntimeError("Refusing to seed or reset a Supabase database from test_env_helper.")
-    os.environ["DATABASE_URL"] = db_url
-    os.environ.setdefault("JWT_SECRET", "isolated_phase_e_test_secret_123456")
-    return db_url
+def _resolve_isolated_sqlite_path(custom_db_url: str | None = None) -> tuple[str, Path]:
+    """
+    Resolve and validate the isolated SQLite database URL and filesystem path.
+    Refuses non-SQLite URLs (including PostgreSQL/Supabase) and in-memory URLs.
+    """
+    raw_url = (custom_db_url or os.getenv("TEST_RUNTIME_DATABASE_URL") or DEFAULT_ISOLATED_TEST_DB_URL).strip()
+    lowered = raw_url.lower()
+
+    if "supabase" in lowered or not lowered.startswith("sqlite:///"):
+        raise RuntimeError(
+            f"Refusing to operate on non-SQLite/shared database '{raw_url}'. "
+            "Only isolated file-backed sqlite:/// URLs are allowed in test_env_helper."
+        )
+
+    raw_path = raw_url[len("sqlite:///"):]
+    if not raw_path or raw_path == ":memory:" or raw_path.startswith("file::memory:"):
+        raise RuntimeError("In-memory SQLite URLs are not supported for test_env_helper seed/reset.")
+
+    # Handle leading slash before Windows drive letter (e.g. sqlite:////C:/path/file.db)
+    if len(raw_path) >= 3 and raw_path[0] == "/" and raw_path[2] == ":":
+        raw_path = raw_path[1:]
+
+    candidate = Path(raw_path)
+    resolved_path = candidate.resolve() if candidate.is_absolute() else (_BACKEND_DIR / candidate).resolve()
+    normalized_url = f"sqlite:///{resolved_path.as_posix()}"
+    return normalized_url, resolved_path
 
 
 def seed_isolated_test_env(custom_db_url: str | None = None) -> dict[str, str | int]:
     """Create tables and populate synthetic Phase E test user + ITR workflow records."""
-    if custom_db_url:
-        if "supabase" in custom_db_url.lower():
-            raise RuntimeError("Refusing to seed a Supabase database from test_env_helper.")
-        db_url = custom_db_url
-    else:
-        db_url = _ensure_isolated_env()
+    db_url, _ = _resolve_isolated_sqlite_path(custom_db_url)
 
     if str(_BACKEND_DIR) not in sys.path:
         sys.path.insert(0, str(_BACKEND_DIR))
 
-    os.environ.setdefault("DATABASE_URL", db_url)
+    os.environ["DATABASE_URL"] = db_url
     os.environ.setdefault("JWT_SECRET", "isolated_phase_e_test_secret_123456")
 
     from sqlalchemy import create_engine, select
@@ -206,9 +219,9 @@ def seed_isolated_test_env(custom_db_url: str | None = None) -> dict[str, str | 
     }
 
 
-def reset_isolated_test_env() -> dict[str, bool]:
-    """Safely wipe the isolated local SQLite test database file."""
-    _ensure_isolated_env()
+def reset_isolated_test_env(custom_db_url: str | None = None) -> dict[str, str | bool]:
+    """Safely wipe the resolved isolated local SQLite test database file."""
+    db_url, db_path = _resolve_isolated_sqlite_path(custom_db_url)
     if str(_BACKEND_DIR) in sys.path:
         try:
             from database import engine
@@ -217,10 +230,10 @@ def reset_isolated_test_env() -> dict[str, bool]:
             pass
 
     removed = False
-    if DEFAULT_ISOLATED_TEST_DB_PATH.exists():
-        DEFAULT_ISOLATED_TEST_DB_PATH.unlink()
+    if db_path.exists():
+        db_path.unlink()
         removed = True
-    return {"removed": removed}
+    return {"database_url": db_url, "path": str(db_path), "removed": removed}
 
 
 if __name__ == "__main__":

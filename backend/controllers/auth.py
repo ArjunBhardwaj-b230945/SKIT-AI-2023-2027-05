@@ -241,6 +241,7 @@ def delete_user(db: Session, user_id: int) -> dict:
         raise HTTPException(status_code=404, detail="User not found")
 
     # Preserve audit history while avoiding FK constraint issues across PostgreSQL/SQLite.
+    # Execute audit nullification and user deletion inside one atomic transaction.
     try:
         if inspect(db.get_bind()).has_table("audit_logs"):
             db.execute(
@@ -248,10 +249,10 @@ def delete_user(db: Session, user_id: int) -> dict:
                 .where(AuditLogModel.user_id == user_id)
                 .values(user_id=None)
             )
+        db.delete(user)
+        db.commit()
     except Exception:
-        pass
-
-    db.delete(user)
-    db.commit()
+        db.rollback()
+        raise
 
     return {"message": "User deleted successfully"}
