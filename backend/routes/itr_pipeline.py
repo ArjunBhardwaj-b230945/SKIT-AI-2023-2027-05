@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from controllers.itr_pipeline import (
     build_pipeline_draft_download,
+    delete_pipeline_session,
     delete_user_document,
     get_pipeline_session_status,
     get_user_document,
@@ -184,3 +185,17 @@ def download_itr_draft(
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.delete(
+    "/itr/pipeline/sessions/{thread_id}",
+    summary="Delete an ITR pipeline session",
+    description="Safely remove a draft ITR pipeline session owned by the authenticated user.",
+)
+def remove_itr_pipeline_session(
+    thread_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete an ITR pipeline draft session."""
+    return delete_pipeline_session(db=db, thread_id=thread_id, user_id=current_user["id"])

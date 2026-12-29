@@ -493,6 +493,29 @@ def submit_final_itr_filing(db: Session, user_id: int, payload: ITRFilingCreate)
     }
 
 
+def delete_user_tax_profile(
+    db: Session,
+    profile_id: int,
+    user_id: int,
+    is_admin: bool = False,
+) -> dict[str, Any]:
+    """Delete a saved taxpayer profile owned by the user (or admin)."""
+    profile = db.get(TaxProfileModel, profile_id)
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Tax profile with ID {profile_id} not found",
+        )
+    if profile.user_id != user_id and not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to delete this tax profile",
+        )
+    db.delete(profile)
+    db.commit()
+    return {"message": "Tax profile deleted successfully", "id": profile_id}
+
+
 def list_user_itr_filings(db: Session, user_id: int) -> list[dict[str, Any]]:
     """Retrieve all submitted ITR filings for the calling user."""
     filings = db.scalars(
@@ -565,3 +588,26 @@ def get_user_itr_filing_by_id(
         "submission_timestamp": filing.submission_timestamp.isoformat(),
         "created_at": filing.created_at.isoformat(),
     }
+
+
+def delete_user_tax_profile(
+    db: Session,
+    profile_id: int,
+    user_id: int,
+    is_admin: bool = False,
+) -> dict[str, Any]:
+    """Delete a saved taxpayer profile owned by the user (or admin)."""
+    profile = db.get(TaxProfileModel, profile_id)
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Tax profile with ID {profile_id} not found",
+        )
+    if profile.user_id != user_id and not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to delete this tax profile",
+        )
+    db.delete(profile)
+    db.commit()
+    return {"message": "Tax profile deleted successfully", "id": profile_id}

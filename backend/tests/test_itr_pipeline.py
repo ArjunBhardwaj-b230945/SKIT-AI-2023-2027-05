@@ -60,6 +60,9 @@ def test_alembic_migration_chain_is_linear_to_head():
 
 def test_dashboard_resilient_even_if_itr_filings_missing(client):
     """Verify GET /application/dashboard does not crash with 500 if itr_filings is missing."""
+    if engine.dialect.name != "sqlite":
+        pytest.skip("Destructive DROP TABLE test runs only against isolated SQLite test DB.")
+
     token = get_auth_token(client, "dash_resilient@example.com")
 
     with engine.begin() as conn:
