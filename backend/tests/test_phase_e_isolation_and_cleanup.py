@@ -176,16 +176,45 @@ def test_delete_tax_profile_and_pipeline_session_with_ownership(client):
     assert client.get(f"/itr/pipeline/sessions/{thread_id}", headers=auth_headers(token_a)).status_code == 404
 
 
-def test_isolated_test_env_helper_seed_and_reset(tmp_path, monkeypatch):
-    """Verify test_env_helper seeds and resets an isolated SQLite DB cleanly."""
-    temp_db = tmp_path / "phase_e_helper.db"
-    monkeypatch.setattr("test_env_helper.DEFAULT_ISOLATED_TEST_DB_PATH", temp_db)
-    monkeypatch.setattr("test_env_helper.DEFAULT_ISOLATED_TEST_DB_URL", f"sqlite:///{temp_db.as_posix()}")
+def test_isolated_test_env_helper_seed_and_reset_with_custom_env_var(tmp_path, monkeypatch):
+    """Verify TEST_RUNTIME_DATABASE_URL aligns for both seed and reset and blocks non-SQLite."""
+    custom_db = tmp_path / "custom_phase_e.db"
+    monkeypatch.setenv("TEST_RUNTIME_DATABASE_URL", f"sqlite:///{custom_db.as_posix()}")
 
     info = seed_isolated_test_env()
     assert info["test_email"] == "phase_e_tester@taxsathi.test"
-    assert temp_db.exists()
+    assert custom_db.exists()
 
     reset_info = reset_isolated_test_env()
     assert reset_info["removed"] is True
-    assert not temp_db.exists()
+    assert not custom_db.exists()
+
+    # Non-SQLite / Supabase URLs must be rejected for both seed and reset
+    monkeypatch.setenv("TEST_RUNTIME_DATABASE_URL", "postgresql+pg8000://user:pass@localhost:5432/prod_db")
+    with pytest.raises(RuntimeError, match="Refusing to operate on non-SQLite"):
+        seed_isolated_test_env()
+    with pytest.raises(RuntimeError, match="Refusing to operate on non-SQLite"):
+        reset_isolated_test_env()
+
+
+def test_delete_user_rolls_back_and_propagates_on_audit_cleanup_failure(client, monkeypatch):
+    """Verify delete_user does not hide audit cleanup errors or leave partial state."""
+    from controllers import auth as auth_controller
+
+    client.post("/auth/signup", json={"email": "rollback_del@example.com", "password": "password123"})
+
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == "rollback_del@example.com"))
+        user_id = user.id
+
+        def fail_execute(*args, **kwargs):
+            raise RuntimeError("Simulated audit_logs update failure")
+
+        monkeypatch.setattr(db, "execute", fail_execute)
+
+        with pytest.raises(RuntimeError, match="Simulated audit_logs update failure"):
+            auth_controller.delete_user(db, user_id)
+
+    # User must still exist intact because transaction rolled back
+    with SessionLocal() as db:
+        assert db.get(User, user_id) is not None
