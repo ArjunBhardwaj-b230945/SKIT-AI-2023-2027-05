@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from controllers.pdf_generator import generate_itr_receipt_pdf
 from controllers.tax_computation import (
     calculate_and_compare_taxes,
+    delete_user_tax_profile,
     get_user_itr_filing_by_id,
     list_user_itr_filings,
     list_user_tax_profiles,
@@ -94,6 +95,26 @@ def get_tax_profiles(
     return list_user_tax_profiles(
         db=db,
         user_id=current_user["id"],
+    )
+
+
+@router.delete(
+    "/tax/profiles/{profile_id}",
+    summary="Delete a saved taxpayer profile",
+    description="Remove a saved taxpayer profile owned by the authenticated user.",
+)
+def remove_tax_profile(
+    profile_id: int,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a specific taxpayer profile."""
+    is_admin = current_user.get("role") == "admin"
+    return delete_user_tax_profile(
+        db=db,
+        profile_id=profile_id,
+        user_id=current_user["id"],
+        is_admin=is_admin,
     )
 
 

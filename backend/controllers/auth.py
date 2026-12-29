@@ -8,9 +8,10 @@ from dotenv import load_dotenv
 from fastapi import HTTPException, status
 from jose import jwt
 from passlib.context import CryptContext
-from sqlalchemy import select
+from sqlalchemy import inspect, select, update
 from sqlalchemy.orm import Session
 
+from models.audit_log import AuditLogModel
 from models.user import User
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -238,6 +239,17 @@ def delete_user(db: Session, user_id: int) -> dict:
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # Preserve audit history while avoiding FK constraint issues across PostgreSQL/SQLite.
+    try:
+        if inspect(db.get_bind()).has_table("audit_logs"):
+            db.execute(
+                update(AuditLogModel)
+                .where(AuditLogModel.user_id == user_id)
+                .values(user_id=None)
+            )
+    except Exception:
+        pass
 
     db.delete(user)
     db.commit()

@@ -612,3 +612,25 @@ def build_pipeline_draft_download(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail="Unsupported download format. Allowed values: 'pdf', 'json'.",
     )
+
+
+def delete_pipeline_session(
+    db: Session,
+    thread_id: str,
+    user_id: int,
+) -> dict[str, Any]:
+    """Delete an ITR pipeline session belonging to the calling user."""
+    row = db.scalar(
+        select(ITRPipelineSessionModel).where(
+            ITRPipelineSessionModel.thread_id == thread_id,
+            ITRPipelineSessionModel.user_id == user_id,
+        )
+    )
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"ITR pipeline session '{thread_id}' not found",
+        )
+    db.delete(row)
+    db.commit()
+    return {"message": "ITR pipeline session deleted successfully", "thread_id": thread_id}

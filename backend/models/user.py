@@ -69,6 +69,7 @@ class User(Base):
     audit_logs: Mapped[list["AuditLogModel"]] = relationship(
         "AuditLogModel",
         back_populates="user",
+        passive_deletes=True,
     )
 
     itr_filings: Mapped[list["ITRFilingModel"]] = relationship(
