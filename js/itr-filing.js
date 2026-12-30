@@ -158,18 +158,23 @@ let signOutTimerId        = null;
 let sessionInvalidated    = false;
 let isPipelineInFlight    = false;
 let isSubmitInFlight      = false;
+let isSessionsInFlight    = false;
+let isFilingsInFlight     = false;
+let sessionsRefreshCooldownTimerId = null;
+let filingsRefreshCooldownTimerId  = null;
 let activePipelineReqId   = 0;
 let activeSubmitReqId     = 0;
 let activeSessionsReqId   = 0;
 let activeFilingsReqId    = 0;
 let form16Counter         = 0;
 
-let currentThreadId       = null;
-let currentPipelineStatus = null;
-let currentDraft          = null;
-let currentDraftMeta      = null; // { assessment_year, financial_year }
-let currentPayloadSnap    = null;
-let lastSubmittedFiling   = null;
+let currentThreadId         = null;
+let currentPipelineStatus   = null;
+let currentSessionInterrupted = false;
+let currentDraft            = null;
+let currentDraftMeta        = null; // { assessment_year, financial_year }
+let currentPayloadSnap      = null;
+let lastSubmittedFiling     = null;
 
 // ══ JWT & Session Handling ═══════════════════════════════════════
 function decodeJwtPayload(jwtToken) {
@@ -204,6 +209,28 @@ function handleInvalidSession(
   activeFilingsReqId++;
   isPipelineInFlight = false;
   isSubmitInFlight   = false;
+  isSessionsInFlight = false;
+  isFilingsInFlight  = false;
+  if (sessionsRefreshCooldownTimerId !== null) {
+    clearTimeout(sessionsRefreshCooldownTimerId);
+    sessionsRefreshCooldownTimerId = null;
+  }
+  if (filingsRefreshCooldownTimerId !== null) {
+    clearTimeout(filingsRefreshCooldownTimerId);
+    filingsRefreshCooldownTimerId = null;
+  }
+
+  if (pipelinePanelEl) pipelinePanelEl.setAttribute('aria-busy', 'false');
+  if (loadingStateEl)  loadingStateEl.hidden = true;
+  if (sessionsStateEl && sessionsStateEl.textContent === 'Loading pipeline sessions…') {
+    sessionsStateEl.textContent = 'Your session is missing, invalid, or expired.';
+  }
+  if (filingsStateEl && filingsStateEl.textContent === 'Loading application ITR filings…') {
+    filingsStateEl.textContent = 'Your session is missing, invalid, or expired.';
+  }
+  if (generateDraftBtn)  clearButtonLoading(generateDraftBtn);
+  if (resumePipelineBtn) clearButtonLoading(resumePipelineBtn);
+  if (submitItrBtn)      clearButtonLoading(submitItrBtn);
 
   setFormControlsDisabled(true);
   if (generateDraftBtn)  generateDraftBtn.disabled  = true;
@@ -213,8 +240,14 @@ function handleInvalidSession(
   if (runCbdtCheckBtn)   runCbdtCheckBtn.disabled   = true;
   if (downloadDraftPdfBtn)  downloadDraftPdfBtn.disabled  = true;
   if (downloadDraftJsonBtn) downloadDraftJsonBtn.disabled = true;
-  if (refreshSessionsBtn)   refreshSessionsBtn.disabled   = true;
-  if (refreshFilingsBtn)    refreshFilingsBtn.disabled    = true;
+  if (refreshSessionsBtn) {
+    refreshSessionsBtn.disabled    = true;
+    refreshSessionsBtn.textContent = 'Refresh';
+  }
+  if (refreshFilingsBtn) {
+    refreshFilingsBtn.disabled    = true;
+    refreshFilingsBtn.textContent = 'Refresh';
+  }
 
   if (sessionNoticeEl) {
     sessionNoticeEl.textContent = message;
@@ -310,8 +343,12 @@ function clearFieldError(inputEl, errorEl, markValid = false) {
   }
 }
 
-function setBanner(el, message) {
+function setBanner(el, message, variant = 'error') {
   if (!el) return;
+  if (el.classList.contains('alert')) {
+    el.classList.toggle('alert-success', variant === 'success');
+    el.classList.toggle('alert-error', variant !== 'success');
+  }
   if (message) {
     el.textContent = message;
     el.classList.add('is-visible');
@@ -359,7 +396,11 @@ function setPipelineLoadingUi(loading, message = 'Running ITR-1 generation pipel
   if (resumePipelineBtn) {
     if (loading && !resumePipelineBtn.hidden) setButtonLoading(resumePipelineBtn);
     else clearButtonLoading(resumePipelineBtn);
-    resumePipelineBtn.disabled = loading || sessionInvalidated;
+    if (loading) {
+      resumePipelineBtn.disabled = true;
+    } else {
+      updateResumeButtonState();
+    }
   }
   if (resetItrFormBtn) resetItrFormBtn.disabled = loading || sessionInvalidated;
   setFormControlsDisabled(loading || sessionInvalidated);
@@ -1084,6 +1125,32 @@ function buildDraftPartCard(titleText, rows) {
   return card;
 }
 
+function syncCbdtSavedSessionNote(show) {
+  if (!draftContentEl || !runCbdtCheckBtn) return;
+  let noteEl = document.getElementById('itrCbdtUnavailableNote');
+  if (!noteEl && show) {
+    const barEl = draftContentEl.querySelector('.draft-download-bar');
+    if (!barEl) return;
+    noteEl = document.createElement('p');
+    noteEl.id              = 'itrCbdtUnavailableNote';
+    noteEl.className       = 'itr-section-desc';
+    noteEl.setAttribute('role', 'note');
+    noteEl.style.flex      = '1 1 100%';
+    noteEl.style.marginTop = 'var(--space-1)';
+    noteEl.textContent     =
+      'CBDT re-check is unavailable for saved sessions because the original form inputs are not restored. Generate or resume a draft with matching form inputs to validate again.';
+    barEl.appendChild(noteEl);
+  }
+  if (noteEl) {
+    noteEl.hidden = !show;
+  }
+  if (show && noteEl) {
+    runCbdtCheckBtn.setAttribute('aria-describedby', noteEl.id);
+  } else {
+    runCbdtCheckBtn.removeAttribute('aria-describedby');
+  }
+}
+
 function renderDraftItr1(draft) {
   if (!draftContentEl || !draftPartsGridEl) return;
   draftPartsGridEl.textContent = '';
@@ -1148,9 +1215,27 @@ function renderDraftItr1(draft) {
     } else {
       runCbdtCheckBtn.title = 'Generate or resume a draft from the current form inputs to run CBDT validation.';
     }
+    syncCbdtSavedSessionNote(!isSynced);
   }
   if (downloadDraftPdfBtn)  downloadDraftPdfBtn.disabled  = !currentThreadId;
   if (downloadDraftJsonBtn) downloadDraftJsonBtn.disabled = !currentThreadId;
+}
+
+function canResumeCurrentSession() {
+  return (
+    !sessionInvalidated &&
+    Boolean(currentThreadId) &&
+    currentPipelineStatus === 'interrupted' &&
+    currentSessionInterrupted &&
+    Boolean(currentPayloadSnap)
+  );
+}
+
+function updateResumeButtonState() {
+  if (!resumePipelineBtn) return;
+  const canResume = canResumeCurrentSession();
+  resumePipelineBtn.hidden   = !canResume;
+  resumePipelineBtn.disabled = !canResume || isPipelineInFlight || isSubmitInFlight;
 }
 
 function renderPipelineResponse(data, requestPayloadMeta = null, payloadSnap = null) {
@@ -1160,10 +1245,11 @@ function renderPipelineResponse(data, requestPayloadMeta = null, payloadSnap = n
     return;
   }
 
-  currentThreadId       = data.thread_id;
-  currentPipelineStatus = data.status;
-  currentDraft          = isPlainObject(data.draft_itr1) ? data.draft_itr1 : null;
-  currentPayloadSnap    = typeof payloadSnap === 'string' && payloadSnap.length > 0 ? payloadSnap : null;
+  currentThreadId           = data.thread_id;
+  currentPipelineStatus     = data.status;
+  currentSessionInterrupted = data.status === 'interrupted' && data.interrupted !== false;
+  currentDraft              = isPlainObject(data.draft_itr1) ? data.draft_itr1 : null;
+  currentPayloadSnap        = typeof payloadSnap === 'string' && payloadSnap.length > 0 ? payloadSnap : null;
   if (requestPayloadMeta) {
     currentDraftMeta = {
       assessment_year: requestPayloadMeta.user_input.assessment_year,
@@ -1193,17 +1279,19 @@ function renderPipelineResponse(data, requestPayloadMeta = null, payloadSnap = n
       interruptTitleEl.textContent = data.status === 'incomplete'
         ? 'Pipeline Incomplete (Maximum Resume Attempts Reached): '
         : `Pipeline Interrupted (${data.interrupt_node || 'review'}): `;
-      interruptMsgEl.textContent = data.interrupt_message || data.cbdt_error_summary || 'Please correct highlighted issues and resume.';
+      const baseInterruptMsg =
+        data.interrupt_message || data.cbdt_error_summary || 'Please correct highlighted issues and resume.';
+      interruptMsgEl.textContent =
+        currentSessionInterrupted && !currentPayloadSnap
+          ? `${baseInterruptMsg} Saved session inputs are not restored from history, so Resume is disabled; enter full details and generate a new draft.`
+          : baseInterruptMsg;
       interruptNoticeEl.hidden = false;
     } else {
       interruptNoticeEl.hidden = true;
     }
   }
 
-  if (resumePipelineBtn) {
-    const canResume = Boolean(currentThreadId) && (data.status === 'interrupted' || data.status === 'incomplete');
-    resumePipelineBtn.hidden = !canResume;
-  }
+  updateResumeButtonState();
 
   renderFlagsList(data.flags);
 
@@ -1231,9 +1319,22 @@ async function handlePipelineAction(mode) {
   const requestToken = ensureActiveTokenOrInvalidate();
   if (!requestToken) return;
 
-  if (mode === 'resume' && !currentThreadId) {
-    setBanner(apiErrorAlertEl, 'No active interrupted pipeline session to resume. Generate a new draft first.');
-    return;
+  if (mode === 'resume') {
+    if (!currentThreadId) {
+      setBanner(apiErrorAlertEl, 'No active interrupted pipeline session to resume. Generate a new draft first.');
+      updateResumeButtonState();
+      return;
+    }
+    if (!canResumeCurrentSession()) {
+      setBanner(
+        apiErrorAlertEl,
+        currentPipelineStatus === 'incomplete'
+          ? 'This pipeline session has reached the maximum resume attempts and cannot be resumed. Generate a new draft instead.'
+          : 'Resume is disabled because the original form inputs for this session were not restored and validated. Generate a new draft instead.'
+      );
+      updateResumeButtonState();
+      return;
+    }
   }
 
   const payload = validateAndBuildPipelinePayload();
@@ -1275,12 +1376,13 @@ async function handlePipelineAction(mode) {
     const latestToken = getToken();
 
     if (sessionInvalidated || reqId !== activePipelineReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
-      if (response.status === 401 || !latestToken || !hasValidJwtSession(latestToken)) {
-        handleInvalidSession();
-      } else {
-        setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
-      }
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      if (!currentDraft && initialStateEl) initialStateEl.hidden = false;
       return;
     }
 
@@ -1300,7 +1402,16 @@ async function handlePipelineAction(mode) {
     loadPipelineSessions();
   } catch (err) {
     const latestToken = getToken();
-    if (sessionInvalidated || reqId !== activePipelineReqId || latestToken !== requestToken) return;
+    if (sessionInvalidated || reqId !== activePipelineReqId) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      if (!currentDraft && initialStateEl) initialStateEl.hidden = false;
+      return;
+    }
 
     const msg = err instanceof NetworkError
       ? resolveApiErrorMessage('network', null)
@@ -1379,42 +1490,69 @@ async function handleRunCbdtCheck() {
   };
 
   const reqId = ++activePipelineReqId;
+  const wasCbdtBtnDisabled = runCbdtCheckBtn ? runCbdtCheckBtn.disabled : false;
   isPipelineInFlight = true;
   setBanner(apiErrorAlertEl, '');
+  if (runCbdtCheckBtn) runCbdtCheckBtn.disabled = true;
   setPipelineLoadingUi(true, 'Running deterministic CBDT compliance checks…');
 
   try {
     const response = await apiAuthPost(ENDPOINTS.ITR_VALIDATE_CBDT, cbdtPayload, requestToken);
     const latestToken = getToken();
     if (sessionInvalidated || reqId !== activePipelineReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
       handleInvalidSession();
       return;
     }
-
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      return;
+    }
     if (response.status === 401) {
       handleInvalidSession();
       return;
     }
-    if (!response.ok || !isPlainObject(response.data)) {
+    if (!response.ok) {
       setBanner(apiErrorAlertEl, resolveApiErrorMessage(response.status, response.data, 'CBDT validation'));
+      return;
+    }
+    if (!isPlainObject(response.data) || typeof response.data.valid !== 'boolean') {
+      setBanner(apiErrorAlertEl, 'An unexpected response was received from CBDT validation. Please try again.');
       return;
     }
 
     renderFlagsList(response.data.flags);
-    if (interruptNoticeEl && interruptTitleEl && interruptMsgEl) {
-      if (response.data.valid) {
-        interruptNoticeEl.hidden = true;
-      } else {
+    if (response.data.valid) {
+      if (interruptNoticeEl) interruptNoticeEl.hidden = true;
+      setBanner(
+        apiErrorAlertEl,
+        'CBDT validation completed successfully. No blocking issues reported.',
+        'success'
+      );
+      announceStatus('CBDT validation completed successfully. No blocking issues reported.');
+    } else {
+      const summaryText = typeof response.data.summary === 'string' && response.data.summary.trim()
+        ? response.data.summary.trim()
+        : 'Blocking errors detected.';
+      if (interruptNoticeEl && interruptTitleEl && interruptMsgEl) {
         interruptTitleEl.textContent = 'CBDT Compliance Review: ';
-        interruptMsgEl.textContent   = response.data.summary || 'Blocking errors detected.';
+        interruptMsgEl.textContent   = summaryText;
         interruptNoticeEl.hidden     = false;
       }
+      setBanner(apiErrorAlertEl, summaryText, 'error');
+      announceStatus(summaryText);
     }
-    announceStatus(response.data.summary || 'CBDT validation completed.');
   } catch (err) {
     const latestToken = getToken();
-    if (sessionInvalidated || reqId !== activePipelineReqId || latestToken !== requestToken) return;
+    if (sessionInvalidated || reqId !== activePipelineReqId) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      return;
+    }
     setBanner(
       apiErrorAlertEl,
       err instanceof NetworkError
@@ -1425,6 +1563,9 @@ async function handleRunCbdtCheck() {
     if (reqId === activePipelineReqId) {
       isPipelineInFlight = false;
       setPipelineLoadingUi(false);
+      if (runCbdtCheckBtn) {
+        runCbdtCheckBtn.disabled = sessionInvalidated ? true : wasCbdtBtnDisabled;
+      }
     }
   }
 }
@@ -1441,10 +1582,13 @@ async function downloadAuthenticatedFile(endpoint, fallbackName, triggerBtn = nu
   try {
     const res = await apiDownload(endpoint, requestToken, fallbackName);
     const latestToken = getToken();
-    if (sessionInvalidated || latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
-      if (res.status === 401 || !latestToken || !hasValidJwtSession(latestToken)) {
-        handleInvalidSession();
-      }
+    if (sessionInvalidated) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
       return;
     }
 
@@ -1469,7 +1613,16 @@ async function downloadAuthenticatedFile(endpoint, fallbackName, triggerBtn = nu
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     announceStatus(`Downloaded ${link.download}.`);
   } catch (err) {
+    const latestToken = getToken();
     if (sessionInvalidated) return;
+    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
+      if (!latestToken || !hasValidJwtSession(latestToken)) {
+        handleInvalidSession();
+      } else {
+        setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      }
+      return;
+    }
     setBanner(
       apiErrorAlertEl,
       err instanceof NetworkError
@@ -1581,11 +1734,14 @@ async function handleItrSubmit() {
     const response = await apiAuthPost(ENDPOINTS.ITR_SUBMIT, submitPayload, requestToken);
     const latestToken = getToken();
     if (sessionInvalidated || reqId !== activeSubmitReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
       handleInvalidSession();
       return;
     }
-
+    if (latestToken !== requestToken) {
+      setBanner(submitErrorAlertEl, 'Your session changed during the request. Please try again.');
+      return;
+    }
     if (response.status === 401) {
       handleInvalidSession();
       return;
@@ -1608,7 +1764,15 @@ async function handleItrSubmit() {
     loadFilingsHistory();
   } catch (err) {
     const latestToken = getToken();
-    if (sessionInvalidated || reqId !== activeSubmitReqId || latestToken !== requestToken) return;
+    if (sessionInvalidated || reqId !== activeSubmitReqId) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(submitErrorAlertEl, 'Your session changed during the request. Please try again.');
+      return;
+    }
     setBanner(
       submitErrorAlertEl,
       err instanceof NetworkError
@@ -1625,22 +1789,37 @@ async function handleItrSubmit() {
 }
 
 // ══ Pipeline Sessions & Submitted Filings History ═════════════════
-async function loadPipelineSessions() {
-  if (!sessionsStateEl || !sessionsListEl) return;
+async function loadPipelineSessions(fromManualClick = false) {
+  if (!sessionsStateEl || !sessionsListEl || sessionInvalidated || isSessionsInFlight) return;
+  if (fromManualClick && sessionsRefreshCooldownTimerId !== null) return;
   const requestToken = ensureActiveTokenOrInvalidate();
   if (!requestToken) return;
 
-  const reqId = ++activeSessionsReqId;
-  sessionsStateEl.textContent = 'Loading pipeline sessions…';
-  sessionsStateEl.hidden      = false;
-  sessionsListEl.hidden       = true;
+  const reqId     = ++activeSessionsReqId;
+  const startedAt = Date.now();
+  const hasRenderedItems = !sessionsListEl.hidden && sessionsListEl.children.length > 0;
+  isSessionsInFlight = true;
+  if (refreshSessionsBtn) {
+    refreshSessionsBtn.disabled    = true;
+    refreshSessionsBtn.textContent = 'Refreshing…';
+  }
+  if (!hasRenderedItems) {
+    sessionsStateEl.textContent = 'Loading pipeline sessions…';
+    sessionsStateEl.hidden      = false;
+    sessionsListEl.hidden       = true;
+  }
 
   try {
     const res = await apiGet(ENDPOINTS.ITR_PIPELINE_SESSIONS, requestToken);
     const latestToken = getToken();
     if (sessionInvalidated || reqId !== activeSessionsReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
-      if (res.status === 401 || !latestToken || !hasValidJwtSession(latestToken)) handleInvalidSession();
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      sessionsStateEl.textContent = 'Your session changed during the request. Click Refresh to retry.';
+      sessionsStateEl.hidden      = false;
       return;
     }
 
@@ -1651,12 +1830,15 @@ async function loadPipelineSessions() {
 
     if (!res.ok || !Array.isArray(res.data)) {
       sessionsStateEl.textContent = resolveApiErrorMessage(res.status, res.data, 'session history');
+      sessionsStateEl.hidden      = false;
       return;
     }
 
     sessionsListEl.textContent = '';
     if (res.data.length === 0) {
+      sessionsListEl.hidden       = true;
       sessionsStateEl.textContent = 'No ITR-1 pipeline sessions found yet.';
+      sessionsStateEl.hidden      = false;
       return;
     }
 
@@ -1719,10 +1901,38 @@ async function loadPipelineSessions() {
     sessionsListEl.hidden  = false;
   } catch (err) {
     const latestToken = getToken();
-    if (sessionInvalidated || reqId !== activeSessionsReqId || latestToken !== requestToken) return;
+    if (sessionInvalidated || reqId !== activeSessionsReqId) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      sessionsStateEl.textContent = 'Your session changed during the request. Click Refresh to retry.';
+      sessionsStateEl.hidden      = false;
+      return;
+    }
     sessionsStateEl.textContent = err instanceof NetworkError
       ? resolveApiErrorMessage('network', null)
       : 'Unable to load pipeline sessions right now.';
+    sessionsStateEl.hidden      = false;
+  } finally {
+    if (reqId === activeSessionsReqId) {
+      isSessionsInFlight = false;
+      if (refreshSessionsBtn) refreshSessionsBtn.textContent = 'Refresh';
+      const remainingCooldown = fromManualClick ? Math.max(0, 400 - (Date.now() - startedAt)) : 0;
+      if (!sessionInvalidated && remainingCooldown > 0 && refreshSessionsBtn) {
+        refreshSessionsBtn.disabled = true;
+        if (sessionsRefreshCooldownTimerId !== null) clearTimeout(sessionsRefreshCooldownTimerId);
+        sessionsRefreshCooldownTimerId = setTimeout(() => {
+          sessionsRefreshCooldownTimerId = null;
+          if (refreshSessionsBtn && !sessionInvalidated && !isSessionsInFlight) {
+            refreshSessionsBtn.disabled = false;
+          }
+        }, remainingCooldown);
+      } else if (refreshSessionsBtn) {
+        refreshSessionsBtn.disabled = sessionInvalidated || sessionsRefreshCooldownTimerId !== null;
+      }
+    }
   }
 }
 
@@ -1744,8 +1954,12 @@ async function loadPipelineSessionById(threadId, triggerBtn = null) {
     );
     const latestToken = getToken();
     if (sessionInvalidated || reqId !== activePipelineReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
-      if (res.status === 401 || !latestToken || !hasValidJwtSession(latestToken)) handleInvalidSession();
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
       return;
     }
 
@@ -1764,7 +1978,16 @@ async function loadPipelineSessionById(threadId, triggerBtn = null) {
       pipelinePanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   } catch (err) {
+    const latestToken = getToken();
     if (sessionInvalidated || reqId !== activePipelineReqId) return;
+    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
+      if (!latestToken || !hasValidJwtSession(latestToken)) {
+        handleInvalidSession();
+      } else {
+        setBanner(apiErrorAlertEl, 'Your session changed during the request. Please try again.');
+      }
+      return;
+    }
     setBanner(
       apiErrorAlertEl,
       err instanceof NetworkError
@@ -1780,22 +2003,37 @@ async function loadPipelineSessionById(threadId, triggerBtn = null) {
   }
 }
 
-async function loadFilingsHistory() {
-  if (!filingsStateEl || !filingsListEl) return;
+async function loadFilingsHistory(fromManualClick = false) {
+  if (!filingsStateEl || !filingsListEl || sessionInvalidated || isFilingsInFlight) return;
+  if (fromManualClick && filingsRefreshCooldownTimerId !== null) return;
   const requestToken = ensureActiveTokenOrInvalidate();
   if (!requestToken) return;
 
-  const reqId = ++activeFilingsReqId;
-  filingsStateEl.textContent = 'Loading application ITR filings…';
-  filingsStateEl.hidden      = false;
-  filingsListEl.hidden       = true;
+  const reqId     = ++activeFilingsReqId;
+  const startedAt = Date.now();
+  const hasRenderedItems = !filingsListEl.hidden && filingsListEl.children.length > 0;
+  isFilingsInFlight = true;
+  if (refreshFilingsBtn) {
+    refreshFilingsBtn.disabled    = true;
+    refreshFilingsBtn.textContent = 'Refreshing…';
+  }
+  if (!hasRenderedItems) {
+    filingsStateEl.textContent = 'Loading application ITR filings…';
+    filingsStateEl.hidden      = false;
+    filingsListEl.hidden       = true;
+  }
 
   try {
     const res = await apiGet(ENDPOINTS.ITR_FILINGS, requestToken);
     const latestToken = getToken();
     if (sessionInvalidated || reqId !== activeFilingsReqId) return;
-    if (latestToken !== requestToken || !hasValidJwtSession(latestToken)) {
-      if (res.status === 401 || !latestToken || !hasValidJwtSession(latestToken)) handleInvalidSession();
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      filingsStateEl.textContent = 'Your session changed during the request. Click Refresh to retry.';
+      filingsStateEl.hidden      = false;
       return;
     }
 
@@ -1806,12 +2044,15 @@ async function loadFilingsHistory() {
 
     if (!res.ok || !Array.isArray(res.data)) {
       filingsStateEl.textContent = resolveApiErrorMessage(res.status, res.data, 'filing history');
+      filingsStateEl.hidden      = false;
       return;
     }
 
     filingsListEl.textContent = '';
     if (res.data.length === 0) {
+      filingsListEl.hidden       = true;
       filingsStateEl.textContent = 'No application ITR filings recorded yet.';
+      filingsStateEl.hidden      = false;
       return;
     }
 
@@ -1881,10 +2122,38 @@ async function loadFilingsHistory() {
     filingsListEl.hidden  = false;
   } catch (err) {
     const latestToken = getToken();
-    if (sessionInvalidated || reqId !== activeFilingsReqId || latestToken !== requestToken) return;
+    if (sessionInvalidated || reqId !== activeFilingsReqId) return;
+    if (!latestToken || !hasValidJwtSession(latestToken)) {
+      handleInvalidSession();
+      return;
+    }
+    if (latestToken !== requestToken) {
+      filingsStateEl.textContent = 'Your session changed during the request. Click Refresh to retry.';
+      filingsStateEl.hidden      = false;
+      return;
+    }
     filingsStateEl.textContent = err instanceof NetworkError
       ? resolveApiErrorMessage('network', null)
       : 'Unable to load application ITR filings right now.';
+    filingsStateEl.hidden      = false;
+  } finally {
+    if (reqId === activeFilingsReqId) {
+      isFilingsInFlight = false;
+      if (refreshFilingsBtn) refreshFilingsBtn.textContent = 'Refresh';
+      const remainingCooldown = fromManualClick ? Math.max(0, 400 - (Date.now() - startedAt)) : 0;
+      if (!sessionInvalidated && remainingCooldown > 0 && refreshFilingsBtn) {
+        refreshFilingsBtn.disabled = true;
+        if (filingsRefreshCooldownTimerId !== null) clearTimeout(filingsRefreshCooldownTimerId);
+        filingsRefreshCooldownTimerId = setTimeout(() => {
+          filingsRefreshCooldownTimerId = null;
+          if (refreshFilingsBtn && !sessionInvalidated && !isFilingsInFlight) {
+            refreshFilingsBtn.disabled = false;
+          }
+        }, remainingCooldown);
+      } else if (refreshFilingsBtn) {
+        refreshFilingsBtn.disabled = sessionInvalidated || filingsRefreshCooldownTimerId !== null;
+      }
+    }
   }
 }
 
@@ -1989,11 +2258,12 @@ function attachEventListeners() {
           el.classList.remove('is-visible');
         });
 
-        currentThreadId       = null;
-        currentPipelineStatus = null;
-        currentDraft          = null;
-        currentDraftMeta      = null;
-        currentPayloadSnap    = null;
+        currentThreadId           = null;
+        currentPipelineStatus     = null;
+        currentSessionInterrupted = false;
+        currentDraft              = null;
+        currentDraftMeta          = null;
+        currentPayloadSnap        = null;
 
         setBanner(formValidationAlert, '');
         setBanner(apiErrorAlertEl, '');
@@ -2001,9 +2271,10 @@ function attachEventListeners() {
         setStatusPill('Not Generated');
         if (pipelineMetaEl) pipelineMetaEl.textContent = 'Provisional draft generation output from /itr/pipeline/generate';
         if (interruptNoticeEl) interruptNoticeEl.hidden = true;
-        if (resumePipelineBtn) resumePipelineBtn.hidden = true;
+        updateResumeButtonState();
         if (flagsSectionEl)    flagsSectionEl.hidden    = true;
         if (draftContentEl)    draftContentEl.hidden    = true;
+        syncCbdtSavedSessionNote(false);
         if (submitBoxEl)       submitBoxEl.hidden       = true;
         if (receiptCardEl)     receiptCardEl.hidden     = true;
         if (initialStateEl)    initialStateEl.hidden    = false;
@@ -2077,8 +2348,8 @@ function attachEventListeners() {
     });
   }
 
-  if (refreshSessionsBtn) refreshSessionsBtn.addEventListener('click', loadPipelineSessions);
-  if (refreshFilingsBtn)  refreshFilingsBtn.addEventListener('click', loadFilingsHistory);
+  if (refreshSessionsBtn) refreshSessionsBtn.addEventListener('click', () => loadPipelineSessions(true));
+  if (refreshFilingsBtn)  refreshFilingsBtn.addEventListener('click', () => loadFilingsHistory(true));
 }
 
 // ══ Page Initialisation ══════════════════════════════════════════
@@ -2103,6 +2374,14 @@ if (signOutBtn) {
       clearTimeout(signOutTimerId);
       signOutTimerId = null;
     }
+    if (sessionsRefreshCooldownTimerId !== null) {
+      clearTimeout(sessionsRefreshCooldownTimerId);
+      sessionsRefreshCooldownTimerId = null;
+    }
+    if (filingsRefreshCooldownTimerId !== null) {
+      clearTimeout(filingsRefreshCooldownTimerId);
+      filingsRefreshCooldownTimerId = null;
+    }
     signOutBtn.disabled    = true;
     signOutBtn.textContent = 'Signing out…';
     signOut();
@@ -2112,6 +2391,7 @@ if (signOutBtn) {
 initYearSelectors();
 addForm16Card();
 attachEventListeners();
+updateResumeButtonState();
 
 if (!sessionInvalidated) {
   loadPipelineSessions();
