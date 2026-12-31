@@ -1,0 +1,44 @@
+{
+  "_comment": "Edit this file when the law changes. 'verified' must be set to true ONLY after you compare the figures with incometax.gov.in. Unverified years cap answer confidence at 'medium'. Scope: resident individuals, salary + other income at slab rates.",
+  "cess": 0.04,
+  "surcharge_tiers": [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25], [50000000, 0.37]],
+  "fy": {
+    "2025-26": {
+      "ay": "2026-27",
+      "verified": true,
+      "verified_note": "Matches the Income Tax Department e-filing help page (AY 2026-27) and the departmental Budget brief.",
+      "sources": [
+        "https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-2",
+        "https://wm.incometaxindia.gov.in/w/brief-on-budget",
+        "https://wm.incometaxindia.gov.in/w/computation-of-tax-for-individual-1"
+      ],
+      "new": {
+        "slabs": [[400000, 0.0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15], [2000000, 0.20], [2400000, 0.25], [null, 0.30]],
+        "standard_deduction": 75000,
+        "rebate_limit": 1200000,
+        "rebate_max": 60000,
+        "surcharge_cap": 0.25,
+        "employer_nps_pct_of_basic": 0.14
+      },
+      "old": {
+        "slabs": {
+          "below60": [[250000, 0.0], [500000, 0.05], [1000000, 0.20], [null, 0.30]],
+          "senior": [[300000, 0.0], [500000, 0.05], [1000000, 0.20], [null, 0.30]],
+          "super_senior": [[500000, 0.0], [1000000, 0.20], [null, 0.30]]
+        },
+        "standard_deduction": 50000,
+        "rebate_limit": 500000,
+        "rebate_max": 12500,
+        "surcharge_cap": 0.37,
+        "employer_nps_pct_of_basic": 0.10,
+        "caps": {"80C": 150000, "80CCD1B": 50000, "80D": 100000, "home_loan_interest": 200000}
+      }
+    },
+    "2026-27": {
+      "same_as": "2025-26",
+      "ay": "2027-28",
+      "verified": false,
+      "verified_note": "Reported as unchanged by Budget 2026 and the departmental page confirms the 4 lakh basic exemption, but the full table was not confirmed on an official FY 2026-27 page. Check incometax.gov.in, then set verified=true."
+    }
+  }
+}
